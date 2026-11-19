@@ -1106,9 +1106,13 @@ if not benchmark_error and cumulative_path is not None:
     s1b_tabs = {
         "Commodity market": ([("Output Y", from_bench(cp.Y, b.Y), "#2563eb", b.Y),
                              ("Consumption C", from_bench(cp.C, b.C), "#16a34a", b.C),
-                             ("Investment I", from_bench(cp.I, b.I), "#f59e0b", b.I)],
+                             ("Investment I", from_bench(cp.I, b.I), "#f59e0b", b.I),
+                             ("Government spending share G/Y (%)", perf["G"] / perf["Y"] * 100,
+                              "#7c3aed", b.G / b.Y * 100)],
                             "Here the \"shock\" is the *entire* gap between the benchmark and the "
-                            "sidebar's current settings, not a single isolated policy lever."),
+                            "sidebar's current settings, not a single isolated policy lever. "
+                            "G/Y is government spending as a share of output in each year: it "
+                            "moves with both the spending path and output."),
         "Capital market": ([("Private capital K", from_bench(cp.K, b.K), "#2563eb", b.K),
                                      ("Public capital Kᴳ", from_bench(cp.KG, b.KG), "#16a34a", b.KG),
                                      ("Real interest rate r (%)", (e.r + cp.r_bp / 10000.0) * 100,
