@@ -1167,22 +1167,27 @@ if not benchmark_error and cumulative_path is not None:
         CO, NO = from_bench(cp.CO, b.CO), from_bench(cp.NO, b.NO * 100)
         CH = from_bench(cp.CH, b.CH)
         o_b, o_e, h_b, h_e = 1 - b.lam, 1 - e.lam, b.lam, e.lam
-        s1b_tabs["Optimizers (share 1−λ)"] = (
-            [("Consumption Cᴼ (per person)", CO, "#0d9488", b.CO),
-             ("Consumption (1−λ)·Cᴼ (group total)", o_e * CO, "#2563eb", o_b * b.CO),
-             ("Hours Nᴼ (% of time, per person)", NO, "#f59e0b", b.NO * 100),
-             ("Hours (1−λ)·Nᴼ (% of time, group total)", o_e * NO, "#dc2626", o_b * b.NO * 100)],
-            group_note)
         nh_works = b.NH > 0 and e.NH > 0
         NH = from_bench(cp.NH, b.NH * 100)
-        s1b_tabs["Hand-to-mouth (share λ)"] = (
-            [("Consumption Cᴴ (per person)", CH, "#db2777", b.CH),
-             ("Consumption λ·Cᴴ (group total)", h_e * CH, "#2563eb", h_b * b.CH)]
-            + ([("Hours Nᴴ (% of time, per person)", NH, "#f59e0b", b.NH * 100),
-                ("Hours λ·Nᴴ (% of time, group total)", h_e * NH, "#dc2626", h_b * b.NH * 100)]
-               if nh_works else []),
-            group_note + ("" if nh_works else " They do not work in at least one scenario, "
-                          "so the path of their hours is not computed and is left out."))
+        # The former "Optimizers" and "Hand-to-mouth" tabs in one: optimizers' charts in
+        # the left column, hand-to-mouth households' in the right, row by row.
+        opt_specs = [("Optimizers: consumption Cᴼ (per person)", CO, "#0d9488", b.CO),
+                     ("Optimizers: consumption (1−λ)·Cᴼ (group total)", o_e * CO, "#2563eb", o_b * b.CO),
+                     ("Optimizers: hours Nᴼ (% of time, per person)", NO, "#f59e0b", b.NO * 100),
+                     ("Optimizers: hours (1−λ)·Nᴼ (% of time, group total)", o_e * NO, "#dc2626",
+                      o_b * b.NO * 100)]
+        htm_specs = [("Hand-to-mouth: consumption Cᴴ (per person)", CH, "#db2777", b.CH),
+                     ("Hand-to-mouth: consumption λ·Cᴴ (group total)", h_e * CH, "#2563eb", h_b * b.CH)]
+        if nh_works:
+            htm_specs += [("Hand-to-mouth: hours Nᴴ (% of time, per person)", NH, "#f59e0b", b.NH * 100),
+                          ("Hand-to-mouth: hours λ·Nᴴ (% of time, group total)", h_e * NH, "#dc2626",
+                           h_b * b.NH * 100)]
+        s1b_tabs["Optimizers vs Hand-to-mouth"] = (
+            [spec for pair in zip(opt_specs, htm_specs) for spec in pair] + opt_specs[len(htm_specs):],
+            "Optimizers (share 1−λ) on the left, hand-to-mouth households (share λ) on the right. "
+            + group_note
+            + ("" if nh_works else " Hand-to-mouth households do not work in at least one "
+               "scenario, so the path of their hours is not computed and is left out."))
 
     years_to_show = st.slider("Years to display", 5, 100, 50, 5, key=wkey("years_to_show_cumulative"))
     yrs = cp.years[:years_to_show]
