@@ -32,13 +32,26 @@ from fiscal_model import (
     WELFARE_LAST_YEAR,
 )
 
-st.set_page_config(page_title="Fiscal Policy in General Equilibrium",
+# Language: English or 한국어, chosen at the top of the Control Panel. The choice is
+# also kept in the URL (?lang=ko), so a reload and the Appendix window keep it.
+LANGS = {"en": "English", "ko": "한국어"}
+if "lang" not in st.session_state:
+    st.session_state["lang"] = "ko" if st.query_params.get("lang") == "ko" else "en"
+KO = st.session_state["lang"] == "ko"
+
+
+def L(en, ko):
+    """The text in the language chosen at the top of the Control Panel."""
+    return ko if KO else en
+
+
+st.set_page_config(page_title=L("Fiscal Policy in General Equilibrium", "일반균형에서의 재정정책"),
                     page_icon="\U0001F3DB️", layout="wide")
 
 # The Appendix window (opened by the button at the bottom of the page) runs this
 # same app with ?view=appendix and shows only the Appendix.
 if st.query_params.get("view") == "appendix":
-    appendix.render()
+    appendix.render(KO)
     st.stop()
 
 # --------------------------------------------------------------------------
@@ -70,17 +83,18 @@ def level_panels(series_specs, yrs):
     for k, (name, levels, color, bench) in enumerate(series_specs):
         row, col = k // cols + 1, k % cols + 1
         shown = np.asarray(levels[:len(yrs)], dtype=float)
-        hover = "Year %{x}: %{y:,.4g}"
+        hover = L("Year %{x}: %{y:,.4g}", "%{x}년 차: %{y:,.4g}")
         pct = None
         if abs(bench) > 1e-12:  # the hover also gives the % change from the benchmark level
             pct = (shown / bench - 1) * 100
-            hover += "<br>%{customdata:+.2f}% vs benchmark (" + f"{bench:,.4g})"
+            hover += L("<br>%{customdata:+.2f}% vs benchmark (", "<br>기준 경제 대비 %{customdata:+.2f}% (") \
+                + f"{bench:,.4g})"
         fig.add_trace(go.Scatter(x=yrs, y=shown, mode="lines+markers", name=name,
                                   customdata=pct, hovertemplate=hover + "<extra></extra>",
                                   line=dict(color=color, width=2.5), marker=dict(size=4)),
                       row=row, col=col)
         fig.add_trace(go.Scatter(x=[yrs[0], yrs[-1]], y=[levels[-1], levels[-1]], mode="lines",
-                                  name=f"{name}: new equilibrium", hoverinfo="skip",
+                                  name=f"{name}: {L('new equilibrium', '새 균형')}", hoverinfo="skip",
                                   line=dict(color=color, width=1.5, dash="dash")), row=row, col=col)
         fig.add_hline(y=bench, line_dash="dot", line_color="gray", row=row, col=col)
         rng = focus_range([levels[:len(yrs)], [levels[-1], bench]])
@@ -88,7 +102,7 @@ def level_panels(series_specs, yrs):
             mid = (rng[0] + rng[1]) / 2  # a flat line (up to rounding): pad it like an exact one
             rng = [mid - max(0.05 * abs(mid), 0.05), mid + max(0.05 * abs(mid), 0.05)]
         fig.update_yaxes(range=rng, row=row, col=col)
-    fig.update_xaxes(title_text="Years after the change", row=rows)
+    fig.update_xaxes(title_text=L("Years after the change", "변화 후 경과 연수"), row=rows)
     fig.update_annotations(font_size=12)  # long panel titles fit their half of the width
     fig.update_layout(height=270 * rows + 60, margin=dict(t=40, b=20), showlegend=False)
     return fig
@@ -97,14 +111,14 @@ def level_panels(series_specs, yrs):
 def government_revenue(out):
     """Total tax revenue from `household_outcomes`: the capital tax on all rental income
     (optimizers own the capital), the labor tax on optimizers' wages at τⁿ and on
-    hand-to-mouth households' wages at τⁿᴴ = h·τⁿ, and the consumption tax on total
-    consumption."""
+    hand-to-mouth households' wages at τⁿᴴ = h·τⁿ, the consumption tax on total
+    consumption, and the lump-sum tax T from everyone (the population is 1)."""
     lam = out["lam"]
     C = (1.0 - lam) * out["CO"] + (lam * out["CH"] if lam > 0 else 0.0)
     labor_tax = (1.0 - lam) * out["tau_n"] * out["labor_O"]
     if lam > 0:
         labor_tax = labor_tax + lam * out["tau_nH"] * out["labor_H"]
-    return out["tau_k"] * out["capital"] + labor_tax + out["tau_c"] * C
+    return out["tau_k"] * out["capital"] + labor_tax + out["tau_c"] * C + out["T"]
 
 
 def equilibrium_rows(ss, show_types, out=None, inequality=True):
@@ -113,66 +127,80 @@ def equilibrium_rows(ss, show_types, out=None, inequality=True):
     Household-type rows need show_types; inequality=False leaves out Inequality."""
     if out is None:
         out = household_outcomes(ss, np.zeros((6, 1)))
+    cm, km, lm = (L("Commodity market", "생산물시장"), L("Capital market", "자본시장"),
+                  L("Labor market", "노동시장"))
+    ge, gr = L("Gov't expenditure", "정부지출"), L("Gov't revenue", "정부수입")
     rows = [
-        ("Commodity market", "Output Y", ss.Y),
-        ("Commodity market", "Consumption C", ss.C),
-        ("Commodity market", "Investment I", ss.I),
-        ("Capital market", "Private capital K", ss.K),
-        ("Capital market", "Public capital Kᴳ", ss.KG),
-        ("Capital market", "Real interest rate r (%)", ss.r * 100),
-        ("Capital market", "Rental rate of capital R (%)", ss.theta_K * ss.Y / ss.K * 100),
-        ("Labor market", "Total Hours N (% of time)", ss.N * 100),
-        ("Labor market", "Real wage w", ss.w),
-        ("Labor market", "Labor productivity Y/N (output per hour)", ss.Y / ss.N),
-        ("Gov't expenditure", "Government spending G (total)", ss.G),
-        ("Gov't expenditure", "  Public investment Iᴳ", ss.IG),
-        ("Gov't expenditure", "  In-kind transfer Gᶜ", ss.GC),
-        ("Gov't expenditure", "  Cash transfer Gᵀ", ss.GT),
-        ("Gov't revenue", "Government revenue (total)",
+        (cm, L("Output Y", "산출량 Y"), ss.Y),
+        (cm, L("Consumption C", "소비 C"), ss.C),
+        (cm, L("Investment I", "투자 I"), ss.I),
+        (km, L("Private capital K", "민간자본 K"), ss.K),
+        (km, L("Public capital Kᴳ", "공공자본 Kᴳ"), ss.KG),
+        (km, L("Real interest rate r (%)", "실질이자율 r (%)"), ss.r * 100),
+        (km, L("Rental rate of capital R (%)", "자본 임대료율 R (%)"), ss.theta_K * ss.Y / ss.K * 100),
+        (lm, L("Total Hours N (% of time)", "총노동시간 N (시간 대비 %)"), ss.N * 100),
+        (lm, L("Real wage w", "실질임금 w"), ss.w),
+        (lm, L("Labor productivity Y/N (output per hour)", "노동생산성 Y/N (시간당 산출량)"), ss.Y / ss.N),
+        (ge, L("Government spending G (total)", "정부지출 G (합계)"), ss.G),
+        (ge, L("  Public investment Iᴳ", "  공공투자 Iᴳ"), ss.IG),
+        (ge, L("  In-kind transfer Gᶜ", "  현물이전 Gᶜ"), ss.GC),
+        (ge, L("  Cash transfer Gᵀ", "  현금이전 Gᵀ"), ss.GT),
+        (gr, L("Government revenue (total)", "정부수입 (합계)"),
          government_revenue(out)[0]),
-        ("Gov't revenue", "Capital-tax rate τᵏ (%)", ss.tau_k * 100),
-        ("Gov't revenue", "Labor-tax rate, optimizers τⁿ (%)", ss.tau_n * 100),
+        (gr, L("Capital-tax rate τᵏ (%)", "자본소득세율 τᵏ (%)"), ss.tau_k * 100),
+        (gr, L("Labor-tax rate, optimizers τⁿ (%)", "노동소득세율, 최적화 가계 τⁿ (%)"), ss.tau_n * 100),
     ]
     if show_types:
-        rows.append(("Gov't revenue", "Labor-tax rate, hand-to-mouth τⁿᴴ = h·τⁿ (%)",
+        rows.append((gr, L("Labor-tax rate, hand-to-mouth τⁿᴴ = h·τⁿ (%)",
+                           "노동소득세율, 유동성 제약 가계 τⁿᴴ = h·τⁿ (%)"),
                      ss.htm_share * ss.tau_n * 100))
     rows += [
-        ("Gov't revenue", "Consumption-tax rate τᶜ (%)", ss.tau_c * 100),
+        (gr, L("Consumption-tax rate τᶜ (%)", "소비세율 τᶜ (%)"), ss.tau_c * 100),
+        (gr, L("Lump-sum tax per person T", "1인당 정액세 T"), out["T"][0]),
     ]
     if show_types:
-        o, h = "Optimizers (share 1−λ)", "Hand-to-mouth (share λ)"
+        o = L("Optimizers (share 1−λ)", "최적화 가계 (비중 1−λ)")
+        h = L("Hand-to-mouth (share λ)", "유동성 제약 가계 (비중 λ)")
         rows += [
-            (o, "Consumption Cᴼ (per person)", ss.CO),
-            (o, "Consumption (1−λ)·Cᴼ (group total)", (1 - ss.lam) * ss.CO),
-            (o, "Hours Nᴼ (% of time, per person)", ss.NO * 100),
-            (o, "Hours (1−λ)·Nᴼ (% of time, group total)", (1 - ss.lam) * ss.NO * 100),
-            (h, "Consumption Cᴴ (per person)", ss.CH),
-            (h, "Consumption λ·Cᴴ (group total)", ss.lam * ss.CH),
-            (h, "Hours Nᴴ (% of time, per person)", ss.NH * 100),
-            (h, "Hours λ·Nᴴ (% of time, group total)", ss.lam * ss.NH * 100),
+            (o, L("Consumption Cᴼ (per person)", "소비 Cᴼ (1인당)"), ss.CO),
+            (o, L("Consumption (1−λ)·Cᴼ (group total)", "소비 (1−λ)·Cᴼ (집단 합계)"), (1 - ss.lam) * ss.CO),
+            (o, L("Hours Nᴼ (% of time, per person)", "노동시간 Nᴼ (시간 대비 %, 1인당)"), ss.NO * 100),
+            (o, L("Hours (1−λ)·Nᴼ (% of time, group total)", "노동시간 (1−λ)·Nᴼ (시간 대비 %, 집단 합계)"),
+             (1 - ss.lam) * ss.NO * 100),
+            (h, L("Consumption Cᴴ (per person)", "소비 Cᴴ (1인당)"), ss.CH),
+            (h, L("Consumption λ·Cᴴ (group total)", "소비 λ·Cᴴ (집단 합계)"), ss.lam * ss.CH),
+            (h, L("Hours Nᴴ (% of time, per person)", "노동시간 Nᴴ (시간 대비 %, 1인당)"), ss.NH * 100),
+            (h, L("Hours λ·Nᴴ (% of time, group total)", "노동시간 λ·Nᴴ (시간 대비 %, 집단 합계)"),
+             ss.lam * ss.NH * 100),
         ]
         y_O, y_H = out["income_O"][0], out["income_H"][0]
-        inc = "Household's Income"
+        inc = L("Household's Income", "가계소득")
         m_O, m_H = out["labor_O"][0] + out["capital_O"][0], out["labor_H"][0]  # market income
         rows += [
-            (inc, "Labor income, average wN", out["labor"][0]),
-            (inc, "Labor income per optimizer wNᴼ", out["labor_O"][0]),
-            (inc, "Labor income per hand-to-mouth household wNᴴ", out["labor_H"][0]),
-            (inc, "Capital income per optimizer RKᴼ", out["capital_O"][0]),
-            (inc, "Market income per optimizer wNᴼ + RKᴼ (per person)", m_O),
-            (inc, "Market income of optimizers (1−λ)·(wNᴼ + RKᴼ) (group total)", (1 - ss.lam) * m_O),
-            (inc, "Market income per hand-to-mouth household wNᴴ (per person)", m_H),
-            (inc, "Market income of hand-to-mouth households λ·wNᴴ (group total)", ss.lam * m_H),
-            (inc, "Disposable income per optimizer yᴼ", y_O),
-            (inc, "Disposable income per hand-to-mouth household yᴴ", y_H),
+            (inc, L("Labor income, average wN", "평균 노동소득 wN"), out["labor"][0]),
+            (inc, L("Labor income per optimizer wNᴼ", "최적화 가계 1인당 노동소득 wNᴼ"), out["labor_O"][0]),
+            (inc, L("Labor income per hand-to-mouth household wNᴴ", "유동성 제약 가계 1인당 노동소득 wNᴴ"),
+             out["labor_H"][0]),
+            (inc, L("Capital income per optimizer RKᴼ", "최적화 가계 1인당 자본소득 RKᴼ"), out["capital_O"][0]),
+            (inc, L("Market income per optimizer wNᴼ + RKᴼ (per person)",
+                    "최적화 가계의 시장소득 wNᴼ + RKᴼ (1인당)"), m_O),
+            (inc, L("Market income of optimizers (1−λ)·(wNᴼ + RKᴼ) (group total)",
+                    "최적화 가계의 시장소득 (1−λ)·(wNᴼ + RKᴼ) (집단 합계)"), (1 - ss.lam) * m_O),
+            (inc, L("Market income per hand-to-mouth household wNᴴ (per person)",
+                    "유동성 제약 가계의 시장소득 wNᴴ (1인당)"), m_H),
+            (inc, L("Market income of hand-to-mouth households λ·wNᴴ (group total)",
+                    "유동성 제약 가계의 시장소득 λ·wNᴴ (집단 합계)"), ss.lam * m_H),
+            (inc, L("Disposable income per optimizer yᴼ", "최적화 가계 1인당 가처분소득 yᴼ"), y_O),
+            (inc, L("Disposable income per hand-to-mouth household yᴴ", "유동성 제약 가계 1인당 가처분소득 yᴴ"), y_H),
         ]
-        q = "Inequality"
+        q = L("Inequality", "불평등")
         rows += [] if not inequality else [
-            (q, "Gini coefficient of market income", two_group_gini(ss.lam, m_H, m_O)),
-            (q, "Gini coefficient of disposable income", two_group_gini(ss.lam, y_H, y_O)),
-            (q, "Disposable income ratio yᴼ/yᴴ (per person)", y_O / y_H),
-            (q, "Consumption ratio Cᴼ/Cᴴ (per person)", ss.CO / ss.CH),
-            (q, "Hours gap Nᴼ − Nᴴ (percentage points of time)", (ss.NO - ss.NH) * 100),
+            (q, L("Gini coefficient of market income", "시장소득 지니계수"), two_group_gini(ss.lam, m_H, m_O)),
+            (q, L("Gini coefficient of disposable income", "가처분소득 지니계수"), two_group_gini(ss.lam, y_H, y_O)),
+            (q, L("Disposable income ratio yᴼ/yᴴ (per person)", "가처분소득 비율 yᴼ/yᴴ (1인당)"), y_O / y_H),
+            (q, L("Consumption ratio Cᴼ/Cᴴ (per person)", "소비 비율 Cᴼ/Cᴴ (1인당)"), ss.CO / ss.CH),
+            (q, L("Hours gap Nᴼ − Nᴴ (percentage points of time)", "노동시간 격차 Nᴼ − Nᴴ (시간 대비 %p)"),
+             (ss.NO - ss.NH) * 100),
         ]
     return rows
 
@@ -264,6 +292,24 @@ def wkey(name: str) -> str:
     client-side, even though the underlying computed value does reset correctly."""
     return f"{name}_{st.session_state['reset_version']}"
 
+
+def dflt(name, default):
+    """A widget's starting value: the value it had before the last language switch,
+    if any, else its coded default (see switch_language)."""
+    return st.session_state.get("carry", {}).get(name, default)
+
+
+def switch_language():
+    """Changing the language relabels every widget, and Streamlit treats a relabeled
+    widget as a new one at its default. So the current sidebar values are carried
+    over to the new widgets (through dflt), and the URL keeps the choice."""
+    st.query_params["lang"] = st.session_state["lang"]
+    tail = f"_{st.session_state['reset_version']}"
+    st.session_state["carry"] = {k[:-len(tail)]: v for k, v in st.session_state.items()
+                                 if isinstance(k, str) and k.endswith(tail)
+                                 and not k.startswith("bench_")}
+    st.session_state["reset_version"] += 1
+
 # Fixed calibration: labor share of income,
 # depreciation rate, target steady-state hours worked, and the real interest rate
 # are no longer sidebar controls.
@@ -276,7 +322,7 @@ r_pct = BENCH_r_pct
 # The default benchmark policy scenario (percentages, except θ_G, φ and λ).
 # Preferences are always calibrated to it, so the same settings always describe
 # the same economy, whatever benchmark a user compares against.
-DEFAULT_BENCH = dict(f_N=30.0, f_K=30.0, f_C=40.0, theta_G=0.10, s_G=20.0,
+DEFAULT_BENCH = dict(f_N=30.0, f_K=30.0, f_C=40.0, f_L=0.0, theta_G=0.10, s_G=20.0,
                    f_IG=20.0, f_GC=50.0, f_GT=30.0, phi=0.50, lam=0.30, htm=50.0)
 
 # The benchmark in use: the sidebar's defaults (and Reset target), and the reference
@@ -284,6 +330,7 @@ DEFAULT_BENCH = dict(f_N=30.0, f_K=30.0, f_C=40.0, theta_G=0.10, s_G=20.0,
 # it for the rest of their session with "⚙ Benchmark".
 bench = st.session_state.get("bench", DEFAULT_BENCH)
 BENCH_f_K_pct, BENCH_f_N_pct, BENCH_f_C_pct = bench["f_K"], bench["f_N"], bench["f_C"]
+BENCH_f_L_pct = bench["f_L"]
 BENCH_theta_G = bench["theta_G"]
 BENCH_s_G_pct = bench["s_G"]
 BENCH_f_IG_pct, BENCH_f_GC_pct, BENCH_f_GT_pct = bench["f_IG"], bench["f_GC"], bench["f_GT"]
@@ -296,53 +343,66 @@ def reset_to_benchmark():
     """Remount every sidebar widget at the benchmark and show its results at once."""
     st.session_state["reset_version"] += 1
     st.session_state.pop("applied", None)
+    st.session_state.pop("carry", None)
     st.rerun()
 
 
-@st.dialog("Set the benchmark economy", width="large")
+@st.dialog(L("Set the benchmark economy", "기준 경제 설정"), width="large")
 def benchmark_dialog():
-    st.write("The benchmark is the economy Sections S1 and S2 compare against, and where "
-             "**↺ Reset** takes the sidebar. Your benchmark lasts until you "
-             "reload the page and does not affect anyone else.")
+    st.write(L("The benchmark is the economy Sections S1 and S2 compare against, and where "
+               "**↺ Reset** takes the sidebar. Your benchmark lasts until you "
+               "reload the page and does not affect anyone else.",
+               "기준 경제는 S1과 S2가 비교의 기준으로 삼는 경제이며, **↺ 초기화**를 누르면 "
+               "제어판이 이 값으로 돌아갑니다. 직접 정한 기준 경제는 페이지를 새로 고칠 때까지 "
+               "유지되며 다른 사용자에게는 영향을 주지 않습니다."))
     k = lambda name: f"bench_{name}_{st.session_state['reset_version']}"
-    st.markdown("**A. Public expenditures**")
-    s_G_b = st.slider("A1. Total gov't spending, G/Y (%)", 10.0, 40.0, bench["s_G"],
-                      1.0, key=k("s_G"))
-    st.markdown("A2. Composition of G (%)")
+    st.markdown(L("**A. Public expenditures**", "**A. 정부지출**"))
+    s_G_b = st.slider(L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 40.0,
+                      bench["s_G"], 1.0, key=k("s_G"))
+    st.markdown(L("A2. Composition of G (%)", "A2. G의 구성 (%)"))
     c1, c2, c3 = st.columns(3)
-    f_IG = c1.number_input("Investment Iᴳ (%)", 0.0, 100.0, bench["f_IG"], 5.0, key=k("f_IG"))
-    f_GC = c2.number_input("In-kind Gᶜ (%)", 0.0, 100.0, bench["f_GC"], 5.0, key=k("f_GC"))
-    f_GT = c3.number_input("Cash Gᵀ (%)", 0.0, 100.0, bench["f_GT"], 5.0, key=k("f_GT"))
-    st.markdown("**B. Public revenues**")
-    st.markdown("B1. Tax mix of gov't revenue (%)")
-    c1, c2, c3 = st.columns(3)
-    f_N = c1.number_input("Labor (%)", 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
-    f_K = c2.number_input("Capital (%)", 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
-    f_C = c3.number_input("Consumption (%)", 0.0, 100.0, bench["f_C"], 5.0, key=k("f_C"))
-    htm_b = st.number_input("B2. Hand-to-mouth labor-tax rate, h (% of optimizers' τⁿ)", 0.0, 100.0,
-                            bench["htm"], 5.0, key=k("htm"))
+    f_IG = c1.number_input(L("Investment Iᴳ (%)", "투자 Iᴳ (%)"), 0.0, 100.0, bench["f_IG"], 5.0,
+                           key=k("f_IG"))
+    f_GC = c2.number_input(L("In-kind Gᶜ (%)", "현물 Gᶜ (%)"), 0.0, 100.0, bench["f_GC"], 5.0,
+                           key=k("f_GC"))
+    f_GT = c3.number_input(L("Cash Gᵀ (%)", "현금 Gᵀ (%)"), 0.0, 100.0, bench["f_GT"], 5.0,
+                           key=k("f_GT"))
+    st.markdown(L("**B. Public revenues**", "**B. 정부수입**"))
+    st.markdown(L("B1. Tax mix of gov't revenue (%)", "B1. 세수 구성 (%)"))
+    c1, c2, c3, c4 = st.columns(4)
+    f_N = c1.number_input(L("Labor (%)", "노동 (%)"), 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
+    f_K = c2.number_input(L("Capital (%)", "자본 (%)"), 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
+    f_C = c3.number_input(L("Consumption (%)", "소비 (%)"), 0.0, 100.0, bench["f_C"], 5.0,
+                          key=k("f_C"))
+    f_L = c4.number_input(L("Lump-sum (%)", "정액 (%)"), 0.0, 100.0, bench["f_L"], 5.0,
+                          key=k("f_L"))
+    htm_b = st.number_input(L("B2. Hand-to-mouth labor-tax rate, h (% of optimizers' τⁿ)",
+                              "B2. 유동성 제약 가계의 노동소득세율, h (최적화 가계 τⁿ 대비 %)"),
+                            0.0, 100.0, bench["htm"], 5.0, key=k("htm"))
     with st.container(border=True):
-        st.markdown("**Exogenous parameters**")
-        phi_b = st.slider("D. Value of Gᶜ to households, φ", 0.0, 1.0, bench["phi"], 0.05,
-                          key=k("phi"))
-        lam_b = st.slider("E. Hand-to-mouth share of households, λ", 0.0, 0.9, bench["lam"],
-                          0.05, key=k("lam"))
-        theta_G_b = st.slider("F. Public-capital productivity, θ_G", 0.00, 0.20,
-                              bench["theta_G"], 0.01, key=k("theta_G"))
-    tax_sum, comp_sum = f_K + f_N + f_C, f_IG + f_GC + f_GT
+        st.markdown(L("**Exogenous parameters**", "**외생 모수**"))
+        phi_b = st.slider(L("D. Value of Gᶜ to households, φ", "D. 가계에 대한 Gᶜ의 가치, φ"),
+                          0.0, 1.0, bench["phi"], 0.05, key=k("phi"))
+        lam_b = st.slider(L("E. Hand-to-mouth share of households, λ", "E. 유동성 제약 가계의 비중, λ"),
+                          0.0, 0.9, bench["lam"], 0.05, key=k("lam"))
+        theta_G_b = st.slider(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"),
+                              0.00, 0.20, bench["theta_G"], 0.01, key=k("theta_G"))
+    tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
     b1, b2 = st.columns(2)
-    if b1.button("Apply", type="primary", use_container_width=True):
+    if b1.button(L("Apply", "적용"), type="primary", use_container_width=True):
         if tax_sum <= 0 or comp_sum <= 0:
-            st.error("Each group of shares (A2 and B) needs at least one positive share.")
+            st.error(L("Each group of shares (A2 and B) needs at least one positive share.",
+                       "각 비중 묶음(A2와 B)에는 양수인 비중이 하나 이상 있어야 합니다."))
             return
         # Shares that don't add up to 100% are rescaled, as in the sidebar.
         st.session_state["bench"] = dict(
             f_K=100 * f_K / tax_sum, f_N=100 * f_N / tax_sum, f_C=100 * f_C / tax_sum,
+            f_L=100 * f_L / tax_sum,
             theta_G=theta_G_b, s_G=s_G_b, f_IG=100 * f_IG / comp_sum,
             f_GC=100 * f_GC / comp_sum, f_GT=100 * f_GT / comp_sum, phi=phi_b, lam=lam_b,
             htm=htm_b)
         reset_to_benchmark()
-    if b2.button("Restore the default benchmark", use_container_width=True):
+    if b2.button(L("Restore the default benchmark", "기본 기준 경제로 복원"), use_container_width=True):
         st.session_state.pop("bench", None)
         reset_to_benchmark()
 
@@ -365,157 +425,226 @@ section[data-testid="stSidebar"] .stButton button p {font-size: 0.85rem;}
 section[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {gap: 0.4rem;}
 </style>""", unsafe_allow_html=True)
 
-st.sidebar.header("Control Panel")
+st.sidebar.header(L("Control Panel", "제어판"))
+st.sidebar.radio("Language / 언어", list(LANGS), format_func=LANGS.get, horizontal=True,
+                 key="lang", on_change=switch_language, label_visibility="collapsed")
 btn_c1, btn_c2, btn_c3 = st.sidebar.columns(3)
-if btn_c1.button("↺ Reset", use_container_width=True, help="Reset the sidebar to the benchmark"):
+if btn_c1.button(L("↺ Reset", "↺ 초기화"), use_container_width=True,
+                 help=L("Reset the sidebar to the benchmark", "제어판을 기준 경제의 값으로 되돌립니다")):
     reset_to_benchmark()
-run_clicked = btn_c2.button("▶ Run", type="primary", use_container_width=True,
-                            help="Run the simulation with these settings")
-if btn_c3.button("⚙ Benchmark", use_container_width=True, help="Set the benchmark economy"):
+run_clicked = btn_c2.button(L("▶ Run", "▶ 실행"), type="primary", use_container_width=True,
+                            help=L("Run the simulation with these settings", "이 설정으로 시뮬레이션을 실행합니다"))
+if btn_c3.button(L("⚙ Benchmark", "⚙ 기준 경제"), use_container_width=True,
+                 help=L("Set the benchmark economy", "기준 경제를 설정합니다")):
     benchmark_dialog()
 run_note = st.sidebar.empty()  # filled below once the widget values are known
 if "bench" in st.session_state:
-    st.sidebar.caption("Using your own benchmark economy.")
+    st.sidebar.caption(L("Using your own benchmark economy.", "직접 정한 기준 경제를 사용 중입니다."))
 
 
 # A. Public expenditures: A1 total G/Y and A2 its composition -----------
-st.sidebar.subheader("A. Public expenditures")
+st.sidebar.subheader(L("A. Public expenditures", "A. 정부지출"))
 s_G_new_pct = st.sidebar.slider(
-    "A1. Total gov't spending, G/Y (%)", 10.0, 40.0, BENCH_s_G_pct, 1.0,
-    help=f"Government spending before the change in item C. The benchmark is G/Y = "
-         f"{BENCH_s_G_pct:.0f}%. The current economy that Sections S1 and S2 compare "
-         "against the benchmark has G/Y = A1 + C1. Section S3 changes G/Y by item C "
-         "from this level, and from the benchmark's.",
+    L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 40.0,
+    dflt("s_G_new_pct", BENCH_s_G_pct), 1.0,
+    help=L(f"Government spending before the change in item C. The benchmark is G/Y = "
+           f"{BENCH_s_G_pct:.0f}%. The current economy that Sections S1 and S2 compare "
+           "against the benchmark has G/Y = A1 + C1. Section S3 changes G/Y by item C "
+           "from this level, and from the benchmark's.",
+           f"항목 C의 변화 이전의 정부지출입니다. 기준 경제는 G/Y = {BENCH_s_G_pct:.0f}%입니다. "
+           "S1과 S2가 기준 경제와 비교하는 현재 경제는 G/Y = A1 + C1입니다. S3은 이 수준과 "
+           "기준 경제의 수준에서 각각 G/Y를 항목 C만큼 바꿉니다."),
     key=wkey("s_G_new_pct"))
 
 # A2. Composition of G -----------------------------------------------------
-st.sidebar.markdown("A2. Composition of G (%)")
+st.sidebar.markdown(L("A2. Composition of G (%)", "A2. G의 구성 (%)"))
 comp_c1, comp_c2, comp_c3 = st.sidebar.columns(3)
-in_IG = comp_c1.number_input("Invest. Iᴳ", 0.0, 100.0, BENCH_f_IG_pct, 5.0, key=wkey("in_IG"))
-in_GC = comp_c2.number_input("In-kind Gᶜ", 0.0, 100.0, BENCH_f_GC_pct, 5.0, key=wkey("in_GC"))
-in_GT = comp_c3.number_input("Cash Gᵀ", 0.0, 100.0, BENCH_f_GT_pct, 5.0, key=wkey("in_GT"))
+in_IG = comp_c1.number_input(L("Invest. Iᴳ", "투자 Iᴳ"), 0.0, 100.0, dflt("in_IG", BENCH_f_IG_pct), 5.0,
+                             key=wkey("in_IG"))
+in_GC = comp_c2.number_input(L("In-kind Gᶜ", "현물 Gᶜ"), 0.0, 100.0, dflt("in_GC", BENCH_f_GC_pct), 5.0,
+                             key=wkey("in_GC"))
+in_GT = comp_c3.number_input(L("Cash Gᵀ", "현금 Gᵀ"), 0.0, 100.0, dflt("in_GT", BENCH_f_GT_pct), 5.0,
+                             key=wkey("in_GT"))
 comp_total = in_IG + in_GC + in_GT
 if comp_total <= 0:
-    st.sidebar.error("At least one share must be positive; using 100% cash transfer.")
+    st.sidebar.error(L("At least one share must be positive; using 100% cash transfer.",
+                       "양수인 비중이 하나 이상 있어야 합니다. 현금이전 100%를 사용합니다."))
     in_IG, in_GC, in_GT, comp_total = 0.0, 0.0, 100.0, 100.0
 elif abs(comp_total - 100.0) > 1e-9:
-    st.sidebar.warning(f"The shares add up to {comp_total:.0f}%, not 100%, so they are "
-                        f"rescaled proportionally.")
+    st.sidebar.warning(L(f"The shares add up to {comp_total:.0f}%, not 100%, so they are "
+                         "rescaled proportionally.",
+                         f"비중의 합이 100%가 아니라 {comp_total:.0f}%이므로 비례적으로 조정됩니다."))
 f_IG_pct = 100.0 * in_IG / comp_total
 f_GC_pct = 100.0 * in_GC / comp_total
 f_GT_pct = 100.0 * in_GT / comp_total
 
 # B. Tax mix (financing rule) -----------------------------------------------------
-TAX_HELP = ("Each tax raises this share of government spending G every year. The labor "
-            "tax falls on wages: optimizers pay τⁿ and hand-to-mouth households τⁿᴴ = h·τⁿ, "
-            "with h set below. The capital tax τᵏ falls on rental income from capital R·K, "
-            "which only optimizers own. The consumption tax τᶜ falls on everyone's "
-            "consumption.")
-st.sidebar.subheader("B. Public revenues", help=TAX_HELP)
-st.sidebar.markdown("B1. Tax mix of gov't revenue (%)")
-tax_c1, tax_c2, tax_c3 = st.sidebar.columns(3)
-in_N = tax_c1.number_input("Labor", 0.0, 100.0, BENCH_f_N_pct, 5.0, key=wkey("in_N"))
-in_K = tax_c2.number_input("Capital", 0.0, 100.0, BENCH_f_K_pct, 5.0, key=wkey("in_K"))
-in_C = tax_c3.number_input("Consumption", 0.0, 100.0, BENCH_f_C_pct, 5.0, key=wkey("in_C"))
-tax_total = in_K + in_N + in_C
+TAX_HELP = L("Each tax raises this share of government spending G every year. The labor "
+             "tax falls on wages: optimizers pay τⁿ and hand-to-mouth households τⁿᴴ = h·τⁿ, "
+             "with h set below. The capital tax τᵏ falls on rental income from capital R·K, "
+             "which only optimizers own. The consumption tax τᶜ falls on everyone's "
+             "consumption. The lump-sum tax T is the same amount per person, paid by every "
+             "household whatever it earns or buys, so it changes no one's reward for working "
+             "or saving.",
+             "각 세금은 매년 정부지출 G 중 이 비중만큼을 거둡니다. 노동소득세는 임금에 부과되며, "
+             "최적화 가계는 τⁿ, 유동성 제약 가계는 τⁿᴴ = h·τⁿ를 냅니다(h는 아래에서 정함). "
+             "자본소득세 τᵏ는 자본의 임대소득 R·K에 부과되며, 자본은 최적화 가계만 소유합니다. "
+             "소비세 τᶜ는 모든 가계의 소비에 부과됩니다. 정액세 T는 소득이나 소비와 관계없이 "
+             "모든 가계가 1인당 같은 금액을 내므로, 누구의 노동이나 저축의 보상도 바꾸지 않습니다.")
+st.sidebar.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
+st.sidebar.markdown(L("B1. Tax mix of gov't revenue (%)", "B1. 세수 구성 (%)"))
+tax_c1, tax_c2 = st.sidebar.columns(2)
+in_N = tax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_N", BENCH_f_N_pct), 5.0,
+                           key=wkey("in_N"))
+in_K = tax_c2.number_input(L("Capital", "자본"), 0.0, 100.0, dflt("in_K", BENCH_f_K_pct), 5.0,
+                           key=wkey("in_K"))
+tax_c3, tax_c4 = st.sidebar.columns(2)
+in_C = tax_c3.number_input(L("Consumption", "소비"), 0.0, 100.0, dflt("in_C", BENCH_f_C_pct), 5.0,
+                           key=wkey("in_C"))
+in_L = tax_c4.number_input(L("Lump-sum", "정액"), 0.0, 100.0, dflt("in_L", BENCH_f_L_pct), 5.0,
+                           key=wkey("in_L"))
+tax_total = in_K + in_N + in_C + in_L
 if tax_total <= 0:
-    st.sidebar.error("At least one share must be positive; using the benchmark's shares.")
-    in_K, in_N, in_C = BENCH_f_K_pct, BENCH_f_N_pct, BENCH_f_C_pct
-    tax_total = in_K + in_N + in_C
+    st.sidebar.error(L("At least one share must be positive; using the benchmark's shares.",
+                       "양수인 비중이 하나 이상 있어야 합니다. 기준 경제의 비중을 사용합니다."))
+    in_K, in_N, in_C, in_L = BENCH_f_K_pct, BENCH_f_N_pct, BENCH_f_C_pct, BENCH_f_L_pct
+    tax_total = in_K + in_N + in_C + in_L
 elif abs(tax_total - 100.0) > 1e-9:
-    st.sidebar.warning(f"The shares add up to {tax_total:.0f}%, not 100%, so they are "
-                        f"rescaled proportionally.")
-tax_mix_v = (in_K / tax_total, in_N / tax_total, in_C / tax_total)
+    st.sidebar.warning(L(f"The shares add up to {tax_total:.0f}%, not 100%, so they are "
+                         "rescaled proportionally.",
+                         f"비중의 합이 100%가 아니라 {tax_total:.0f}%이므로 비례적으로 조정됩니다."))
+tax_mix_v = (in_K / tax_total, in_N / tax_total, in_C / tax_total, in_L / tax_total)
 htm_pct = st.sidebar.number_input(
-    "B2. Hand-to-mouth labor-tax rate, h (% of optimizers' τⁿ)", 0.0, 100.0, BENCH_htm_pct, 5.0,
-    help="Hand-to-mouth households' labor-tax rate as a percentage of the optimizers' rate: "
-         "they pay τⁿᴴ = h·τⁿ on their wages. 50% means half the optimizers' rate; 100% means "
-         "the same rate; 0% exempts them. Their only income is wages, so this is their whole "
-         "income tax. A lower h makes the labor tax more progressive, but the optimizers' "
-         "rate τⁿ must then rise to raise the same revenue.",
+    L("B2. Hand-to-mouth labor-tax rate, h (% of optimizers' τⁿ)",
+      "B2. 유동성 제약 가계의 노동소득세율, h (최적화 가계 τⁿ 대비 %)"),
+    0.0, 100.0, dflt("htm_pct", BENCH_htm_pct), 5.0,
+    help=L("Hand-to-mouth households' labor-tax rate as a percentage of the optimizers' rate: "
+           "they pay τⁿᴴ = h·τⁿ on their wages. 50% means half the optimizers' rate; 100% means "
+           "the same rate; 0% exempts them. Their only income is wages, so this is their whole "
+           "income tax. A lower h makes the labor tax more progressive, but the optimizers' "
+           "rate τⁿ must then rise to raise the same revenue.",
+           "최적화 가계의 세율 대비 유동성 제약 가계의 노동소득세율(%)입니다. 이들은 임금에 "
+           "τⁿᴴ = h·τⁿ를 냅니다. 50%는 최적화 가계 세율의 절반, 100%는 같은 세율, 0%는 면세를 "
+           "뜻합니다. 이들의 소득은 임금뿐이므로 이것이 소득세 전부입니다. h가 낮을수록 "
+           "노동소득세는 더 누진적이지만, 같은 세수를 거두려면 최적화 가계의 세율 τⁿ가 "
+           "올라가야 합니다."),
     key=wkey("htm_pct"))
 
 # C. Change in G/Y ------------------------------------------------------------
-st.sidebar.subheader("C. Change in G/Y")
+st.sidebar.subheader(L("C. Change in G/Y", "C. G/Y 변화"))
 # C1. Down to -5 points: G/Y = A1 + C1 is at least 5%, so it stays positive.
 dG_pct = st.sidebar.number_input(
-    "C1 Change by %p", -5.0, 5.0, 0.0, 0.5,
-    help="A change in G/Y, in percentage points, on top of item A1: positive is a rise "
-         "in spending, negative a cut. Sections S1 and S2 use G/Y = A1 + C1 as the current "
-         "economy. Section S3 computes the multipliers of this change, both from the "
-         "benchmark's level and from A1, holding every other setting fixed. Item C2 sets "
-         "how long it lasts.",
+    L("C1 Change by %p", "C1 변화폭 (%p)"), -5.0, 5.0, dflt("dG_pct", 0.0), 0.5,
+    help=L("A change in G/Y, in percentage points, on top of item A1: positive is a rise "
+           "in spending, negative a cut. Sections S1 and S2 use G/Y = A1 + C1 as the current "
+           "economy. Section S3 computes the multipliers of this change, both from the "
+           "benchmark's level and from A1, holding every other setting fixed. Item C2 sets "
+           "how long it lasts.",
+           "항목 A1에 더해지는 G/Y의 변화(%포인트)입니다. 양수는 지출 증가, 음수는 지출 "
+           "삭감입니다. S1과 S2는 G/Y = A1 + C1을 현재 경제로 사용합니다. S3은 다른 설정을 "
+           "모두 고정한 채 기준 경제의 수준과 A1에서 각각 이 변화의 승수를 계산합니다. "
+           "변화의 지속 기간은 항목 C2에서 정합니다."),
     key=wkey("dG_pct"))
 
 # C2 Duration of the change in item C (only the change is temporary; A1 stays). --
-duration_label = st.sidebar.radio("C2 Duration of the change", ["Permanent", "Temporary"],
-                            horizontal=True, key=wkey("duration_label"),
-                            help="Applies only to the change in item C1. Permanent: G/Y stays "
-                                 "at A1 + C1. Temporary: G/Y is A1 + C1 for the chosen number "
-                                 "of years and then returns to A1.")
+duration_label = st.sidebar.radio(
+    L("C2 Duration of the change", "C2 변화의 지속 기간"), ["Permanent", "Temporary"],
+    index=["Permanent", "Temporary"].index(dflt("duration_label", "Permanent")),
+    format_func=lambda x: L(x, {"Permanent": "영구", "Temporary": "일시"}[x]),
+    horizontal=True, key=wkey("duration_label"),
+    help=L("Applies only to the change in item C1. Permanent: G/Y stays "
+           "at A1 + C1. Temporary: G/Y is A1 + C1 for the chosen number "
+           "of years and then returns to A1.",
+           "항목 C1의 변화에만 적용됩니다. 영구: G/Y가 A1 + C1에 머뭅니다. 일시: G/Y가 정한 "
+           "연수 동안 A1 + C1이었다가 A1로 돌아갑니다."))
 permanent = duration_label == "Permanent"
 duration_years = 4
 if not permanent:
-    duration_years = st.sidebar.slider("Duration (years)", 1, 20, 4, 1, key=wkey("duration_years"))
+    duration_years = st.sidebar.slider(L("Duration (years)", "기간 (년)"), 1, 20,
+                                       dflt("duration_years", 4), 1, key=wkey("duration_years"))
 
 
 # C3 Composition of the change, in percentage points of output. Left at zero, the
 # change is split like the composition in item A2.
-st.sidebar.markdown("C3 Composition of the change (%p)", help=(
+st.sidebar.markdown(L("C3 Composition of the change (%p)", "C3 변화의 구성 (%p)"), help=L(
     "How the change in item C1 splits across the three parts of G, in percentage points "
     "of output: e.g. a 1%p rise split 0.3, 0.5 and 0.2. If these don't add up to C1 they "
     "are rescaled proportionally; left at 0, the change is split like the composition in "
-    "item A2."))
+    "item A2.",
+    "항목 C1의 변화를 G의 세 부분에 어떻게 나눌지를 산출량 대비 %포인트로 정합니다. 예: "
+    "1%p 증가를 0.3, 0.5, 0.2로 나눔. 합이 C1과 다르면 비례적으로 조정되고, 모두 0이면 "
+    "항목 A2의 구성대로 나뉩니다."))
 dchg_c1, dchg_c2, dchg_c3 = st.sidebar.columns(3)
-in_dIG = dchg_c1.number_input("Invest. Iᴳ", -5.0, 5.0, 0.0, 0.1, key=wkey("in_dIG"))
-in_dGC = dchg_c2.number_input("In-kind Gᶜ", -5.0, 5.0, 0.0, 0.1, key=wkey("in_dGC"))
-in_dGT = dchg_c3.number_input("Cash Gᵀ", -5.0, 5.0, 0.0, 0.1, key=wkey("in_dGT"))
+in_dIG = dchg_c1.number_input(L("Invest. Iᴳ", "투자 Iᴳ"), -5.0, 5.0, dflt("in_dIG", 0.0), 0.1,
+                              key=wkey("in_dIG"))
+in_dGC = dchg_c2.number_input(L("In-kind Gᶜ", "현물 Gᶜ"), -5.0, 5.0, dflt("in_dGC", 0.0), 0.1,
+                              key=wkey("in_dGC"))
+in_dGT = dchg_c3.number_input(L("Cash Gᵀ", "현금 Gᵀ"), -5.0, 5.0, dflt("in_dGT", 0.0), 0.1,
+                              key=wkey("in_dGT"))
 dchg_total = in_dIG + in_dGC + in_dGT
 if dG_pct == 0:
     if (in_dIG, in_dGC, in_dGT) != (0.0, 0.0, 0.0):
-        st.sidebar.info("C1 is 0, so there is no change to split and C3 is not used.")
+        st.sidebar.info(L("C1 is 0, so there is no change to split and C3 is not used.",
+                          "C1이 0이므로 나눌 변화가 없어 C3은 사용되지 않습니다."))
     dX_pct = (0.0, 0.0, 0.0)
 elif abs(dchg_total) < 1e-12:
     dX_pct = tuple(dG_pct * f / 100.0 for f in (f_IG_pct, f_GC_pct, f_GT_pct))
 else:
     if abs(dchg_total - dG_pct) > 1e-9:
-        st.sidebar.warning(f"C3 adds up to {dchg_total:+.2f}%p, not C1's {dG_pct:+.2f}%p, so it "
-                           "is rescaled proportionally.")
+        st.sidebar.warning(L(f"C3 adds up to {dchg_total:+.2f}%p, not C1's {dG_pct:+.2f}%p, so it "
+                             "is rescaled proportionally.",
+                             f"C3의 합이 C1의 {dG_pct:+.2f}%p가 아니라 {dchg_total:+.2f}%p이므로 "
+                             "비례적으로 조정됩니다."))
     dX_pct = tuple(dG_pct * x / dchg_total for x in (in_dIG, in_dGC, in_dGT))
 
 # Exogenous parameters (items D-F): features of the economy rather than policy choices,
 # grouped in their own box. -------------------------------------------------
 exo_box = st.sidebar.container(border=True)
-exo_box.markdown("**Exogenous parameters**")
+exo_box.markdown(L("**Exogenous parameters**", "**외생 모수**"))
 
 # D. Value of in-kind transfer to households -----------------------------------
 phi = exo_box.slider(
-    "**D. Value of in-kind transfer Gᶜ, φ**", 0.0, 1.0, BENCH_phi, 0.05,
-    help="Utility is ln(C + φ·Gᶜ) + θ_L·ln(1−N). φ=0: Gᶜ is a pure drain. "
-         "φ=1: Gᶜ is a perfect substitute for private consumption, "
-         "so it crowds out C one-for-one.",
+    L("**D. Value of in-kind transfer Gᶜ, φ**", "**D. 현물이전 Gᶜ의 가치, φ**"), 0.0, 1.0,
+    dflt("phi", BENCH_phi), 0.05,
+    help=L("Utility is ln(C + φ·Gᶜ) + θ_L·ln(1−N). φ=0: Gᶜ is a pure drain. "
+           "φ=1: Gᶜ is a perfect substitute for private consumption, "
+           "so it crowds out C one-for-one.",
+           "효용은 ln(C + φ·Gᶜ) + θ_L·ln(1−N)입니다. φ=0: Gᶜ는 순수한 낭비입니다. "
+           "φ=1: Gᶜ는 민간소비의 완전대체재이므로 C를 일대일로 구축합니다."),
     key=wkey("phi"),
 )
 
 # E. Household types ----------------------------------------------------------
 lam = exo_box.slider(
-    "**E. Hand-to-mouth share, λ**", 0.0, 0.9, BENCH_lam, 0.05,
-    help="Hand-to-mouth (non-Ricardian) working families own no capital, spend all their "
-         "income each period, and receive all cash transfer Gᵀ. They pay the labor tax "
-         "at h times the optimizers' rate, τⁿᴴ = h·τⁿ (item B), and the consumption tax. Optimizers own "
-         "the capital, pay all three taxes, and receive no cash transfer. Both types "
-         "benefit from Gᶜ. λ=0 is a single representative household.",
+    L("**E. Hand-to-mouth share, λ**", "**E. 유동성 제약 가계의 비중, λ**"), 0.0, 0.9,
+    dflt("lam", BENCH_lam), 0.05,
+    help=L("Hand-to-mouth (non-Ricardian) working families own no capital, spend all their "
+           "income each period, and receive all cash transfer Gᵀ. They pay the labor tax "
+           "at h times the optimizers' rate, τⁿᴴ = h·τⁿ (item B), the consumption tax and the "
+           "lump-sum tax. Optimizers own "
+           "the capital, pay all four taxes, and receive no cash transfer. Both types "
+           "benefit from Gᶜ. λ=0 is a single representative household.",
+           "유동성 제약(비리카도) 근로 가계는 자본이 없고, 매기 소득을 모두 지출하며, "
+           "현금이전 Gᵀ를 모두 받습니다. 이들은 최적화 가계 세율의 h배인 τⁿᴴ = h·τⁿ(항목 B)의 "
+           "노동소득세, 소비세, 정액세를 냅니다. 최적화 가계는 자본을 소유하고, 네 가지 세금을 모두 "
+           "내며, 현금이전을 받지 않습니다. 두 유형 모두 Gᶜ의 혜택을 받습니다. λ=0은 하나의 "
+           "대표 가계입니다."),
     key=wkey("lam"),
 )
 
 # F. theta_G -----------------------------------------------------------------
 theta_G = exo_box.slider(
-    "**F. Public-capital productivity, θ_G**", 0.00, 0.20, BENCH_theta_G, 0.01,
-    help="Y = K^θK·(Kᴳ/K̄ᴳ)^θG·N^θN, with public capital measured relative to a fixed "
-         "reference K̄ᴳ of about half the benchmark's public capital, so a higher θG makes "
-         "public capital more productive and raises output. θG=0 means public investment "
-         "is a pure resource cost with no productivity effect. With θG>0, public "
-         "investment (item A2) must be above 0%.",
+    L("**F. Public-capital productivity, θ_G**", "**F. 공공자본 생산성, θ_G**"), 0.00, 0.20,
+    dflt("theta_G", BENCH_theta_G), 0.01,
+    help=L("Y = K^θK·(Kᴳ/K̄ᴳ)^θG·N^θN, with public capital measured relative to a fixed "
+           "reference K̄ᴳ of about half the benchmark's public capital, so a higher θG makes "
+           "public capital more productive and raises output. θG=0 means public investment "
+           "is a pure resource cost with no productivity effect. With θG>0, public "
+           "investment (item A2) must be above 0%.",
+           "Y = K^θK·(Kᴳ/K̄ᴳ)^θG·N^θN이며, 공공자본은 기준 경제 공공자본의 약 절반인 고정된 "
+           "기준량 K̄ᴳ에 대한 비율로 측정됩니다. 따라서 θG가 높을수록 공공자본의 생산성이 "
+           "높아지고 산출량이 늘어납니다. θG=0이면 공공투자는 생산성 효과가 없는 순수한 "
+           "자원 비용입니다. θG>0이면 공공투자(항목 A2)가 0%보다 커야 합니다."),
     key=wkey("theta_G"),
 )
 
@@ -529,7 +658,8 @@ if run_clicked or "applied" not in st.session_state:
     st.session_state["applied"] = current
 applied = st.session_state["applied"]
 if applied != current:
-    run_note.warning("Settings changed. Click **▶ Run** to update the results.")
+    run_note.warning(L("Settings changed. Click **▶ Run** to update the results.",
+                       "설정이 바뀌었습니다. 결과를 갱신하려면 **▶ 실행**을 누르세요."))
 (tax_mix_v, theta_G, s_G_new_pct, dG_pct, permanent, duration_years,
  f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam, htm_pct) = (applied[k] for k in current)
 
@@ -558,14 +688,17 @@ def changed_composition(s_G, f_IG, f_GC, f_GT):
     plus its change from item C3, as a share of the new total s_G + C1."""
     parts = [s_G * f + d / 100.0 for f, d in zip((f_IG, f_GC, f_GT), dX_pct)]
     if min(parts) < -1e-12:
-        raise ValueError("Item C3 cuts a part of government spending below zero; make the "
-                         "cut smaller or split it differently.")
+        raise ValueError(L("Item C3 cuts a part of government spending below zero; make the "
+                           "cut smaller or split it differently.",
+                           "항목 C3이 정부지출의 한 부분을 0 아래로 줄입니다. 삭감을 줄이거나 "
+                           "다르게 나누세요."))
     total = s_G + dG_pct / 100.0
     return tuple(max(x, 0.0) / total for x in parts)
 
 BENCH_f_IG, BENCH_f_GC, BENCH_f_GT = BENCH_f_IG_pct / 100.0, BENCH_f_GC_pct / 100.0, BENCH_f_GT_pct / 100.0
 BENCH_s_G = BENCH_s_G_pct / 100.0
-BENCH_tax_mix = (BENCH_f_K_pct / 100.0, BENCH_f_N_pct / 100.0, BENCH_f_C_pct / 100.0)
+BENCH_tax_mix = (BENCH_f_K_pct / 100.0, BENCH_f_N_pct / 100.0, BENCH_f_C_pct / 100.0,
+                 BENCH_f_L_pct / 100.0)
 # theta_L is calibrated once, so hours are N_target in the benchmark scenario, and
 # then held fixed for every other setting -- if each sidebar configuration
 # recalibrated its own theta_L, hours would always land back on exactly N_target by
@@ -600,7 +733,8 @@ def benchmark_calibration(theta_N, delta, r, s_G, f_IG, f_GC, f_GT, tax_mix, N_t
 P = DEFAULT_BENCH  # calibrate to the default benchmark, whatever benchmark is in use
 KG_ref, theta_L_bench = benchmark_calibration(
     theta_N, delta_pct / 100.0, BENCH_r_pct / 100.0, P["s_G"] / 100.0, P["f_IG"] / 100.0,
-    P["f_GC"] / 100.0, P["f_GT"] / 100.0, (P["f_K"] / 100.0, P["f_N"] / 100.0, P["f_C"] / 100.0),
+    P["f_GC"] / 100.0, P["f_GT"] / 100.0,
+    (P["f_K"] / 100.0, P["f_N"] / 100.0, P["f_C"] / 100.0, P["f_L"] / 100.0),
     N_target_pct / 100.0, P["phi"], P["lam"], P["theta_G"], P["htm"] / 100.0)
 A_bench = KG_ref ** -BENCH_theta_G
 A_v = KG_ref ** -theta_G_v
@@ -611,118 +745,201 @@ error = None
 # explanation, what to change). The first match wins.
 FAILURE_ECONOMICS = [
     ("capital-tax rate must be below",
-     "The capital tax must raise its share of G from rental income R·K, and in this "
-     "model rental income is always θ_K = 42% of output. So the capital-tax rate is "
-     "τᵏ = (capital tax's share × G/Y) / 0.42. Once the capital tax's share times G/Y "
-     "reaches 42% of output, τᵏ would have to be 100% or more. Then owners of capital "
-     "keep none of the rent, so the after-tax return (1−τᵏ)·R can never cover the "
-     "interest rate plus depreciation, r + δ. Nobody would hold capital, the capital "
-     "stock would wear away to zero, and with it output and the tax base itself: the "
-     "tax destroys what it taxes, so no long-run equilibrium exists. Long before 100%, "
-     "a high τᵏ already shrinks the capital stock sharply.",
-     "Lower the capital tax's share (item B) and move it to the labor or consumption "
-     "tax, or lower G/Y (item A1 + C1)."),
+     L("The capital tax must raise its share of G from rental income R·K, and in this "
+       "model rental income is always θ_K = 42% of output. So the capital-tax rate is "
+       "τᵏ = (capital tax's share × G/Y) / 0.42. Once the capital tax's share times G/Y "
+       "reaches 42% of output, τᵏ would have to be 100% or more. Then owners of capital "
+       "keep none of the rent, so the after-tax return (1−τᵏ)·R can never cover the "
+       "interest rate plus depreciation, r + δ. Nobody would hold capital, the capital "
+       "stock would wear away to zero, and with it output and the tax base itself: the "
+       "tax destroys what it taxes, so no long-run equilibrium exists. Long before 100%, "
+       "a high τᵏ already shrinks the capital stock sharply.",
+       "자본소득세는 G 중 자기 몫을 임대소득 R·K에서 거두어야 하는데, 이 모형에서 임대소득은 "
+       "항상 산출량의 θ_K = 42%입니다. 따라서 자본소득세율은 τᵏ = (자본소득세의 비중 × G/Y) / "
+       "0.42입니다. 자본소득세의 비중과 G/Y의 곱이 산출량의 42%에 이르면 τᵏ는 100% 이상이 "
+       "되어야 합니다. 그러면 자본 소유자는 임대료를 하나도 갖지 못하므로 세후 수익률 "
+       "(1−τᵏ)·R은 결코 이자율과 감가상각률의 합 r + δ를 감당할 수 없습니다. 아무도 자본을 "
+       "보유하지 않으려 하고, 자본스톡은 닳아서 0이 되며, 산출량과 과세 기반도 함께 "
+       "사라집니다. 세금이 과세 대상을 파괴하므로 장기균형이 존재하지 않습니다. 100%에 "
+       "이르기 훨씬 전에도 높은 τᵏ는 이미 자본스톡을 크게 줄입니다."),
+     L("Lower the capital tax's share (item B) and move it to the labor or consumption "
+       "tax, or lower G/Y (item A1 + C1).",
+       "자본소득세의 비중(항목 B)을 낮추어 노동소득세나 소비세로 옮기거나, G/Y(항목 A1 + C1)를 "
+       "낮추세요.")),
     ("labor-tax rate",
-     "The labor tax must raise its share of G from wages, and the wage bill is only "
-     "θ_N = 58% of output (hand-to-mouth households pay only the share h of the rate, "
-     "so the effective base is smaller still, the more so the lower h and the higher λ). So τⁿ ≈ (labor tax's share × G/Y) / 0.58. When "
-     "that reaches 100%, an hour of work earns nothing after tax, so optimizers would "
-     "not work at all; without work there is no output and no wages to tax. A tax "
-     "that takes all of the reward for working cannot raise any revenue, so no "
-     "equilibrium exists. This is the far side of the Laffer curve.",
-     "Lower the labor tax's share (item B) and move it to the capital or consumption "
-     "tax, raise the hand-to-mouth rate h (item B), or lower G/Y (item A1 + C1)."),
+     L("The labor tax must raise its share of G from wages, and the wage bill is only "
+       "θ_N = 58% of output (hand-to-mouth households pay only the share h of the rate, "
+       "so the effective base is smaller still, the more so the lower h and the higher λ). So τⁿ ≈ (labor tax's share × G/Y) / 0.58. When "
+       "that reaches 100%, an hour of work earns nothing after tax, so optimizers would "
+       "not work at all; without work there is no output and no wages to tax. A tax "
+       "that takes all of the reward for working cannot raise any revenue, so no "
+       "equilibrium exists. This is the far side of the Laffer curve.",
+       "노동소득세는 G 중 자기 몫을 임금에서 거두어야 하는데, 임금 총액은 산출량의 θ_N = 58%에 "
+       "불과합니다(유동성 제약 가계는 세율의 h만큼만 내므로 실질적인 과세 기반은 더 작고, h가 "
+       "낮고 λ가 높을수록 더욱 그렇습니다). 따라서 τⁿ ≈ (노동소득세의 비중 × G/Y) / 0.58입니다. "
+       "이 값이 100%에 이르면 한 시간 노동의 세후 소득이 0이 되어 최적화 가계는 전혀 일하지 "
+       "않습니다. 노동이 없으면 산출량도, 과세할 임금도 없습니다. 노동의 보상을 모두 가져가는 "
+       "세금은 세수를 전혀 거둘 수 없으므로 균형이 존재하지 않습니다. 이는 래퍼 곡선의 "
+       "반대편입니다."),
+     L("Lower the labor tax's share (item B) and move it to the capital or consumption "
+       "tax, raise the hand-to-mouth rate h (item B), or lower G/Y (item A1 + C1).",
+       "노동소득세의 비중(항목 B)을 낮추어 자본소득세나 소비세로 옮기거나, 유동성 제약 가계의 "
+       "세율 h(항목 B)를 높이거나, G/Y(항목 A1 + C1)를 낮추세요.")),
     ("firms need public capital",
-     "Production is Y = A·K^θK·(Kᴳ)^θG·N^θN. With θ_G > 0, public capital Kᴳ is an "
-     "essential input, as in any Cobb-Douglas technology: with no Kᴳ at all, output is "
-     "zero however much private capital and labor there are. Public capital wears out "
-     "at the rate δ every year, so without public investment it shrinks to zero in the "
-     "long run, and so does output.",
-     "Give public investment a positive share (item A2, or keep item C3 from cutting it "
-     "to zero), or set θ_G = 0 (item F) so that public capital is not productive."),
+     L("Production is Y = A·K^θK·(Kᴳ)^θG·N^θN. With θ_G > 0, public capital Kᴳ is an "
+       "essential input, as in any Cobb-Douglas technology: with no Kᴳ at all, output is "
+       "zero however much private capital and labor there are. Public capital wears out "
+       "at the rate δ every year, so without public investment it shrinks to zero in the "
+       "long run, and so does output.",
+       "생산함수는 Y = A·K^θK·(Kᴳ)^θG·N^θN입니다. θ_G > 0이면 공공자본 Kᴳ는 모든 콥-더글러스 "
+       "기술에서처럼 필수 투입물입니다. Kᴳ가 전혀 없으면 민간자본과 노동이 아무리 많아도 "
+       "산출량은 0입니다. 공공자본은 매년 δ의 비율로 닳으므로, 공공투자가 없으면 장기에 0으로 "
+       "줄어들고 산출량도 0이 됩니다."),
+     L("Give public investment a positive share (item A2, or keep item C3 from cutting it "
+       "to zero), or set θ_G = 0 (item F) so that public capital is not productive.",
+       "공공투자에 양의 비중을 주거나(항목 A2, 또는 항목 C3이 이를 0까지 줄이지 않게 함), "
+       "θ_G = 0(항목 F)으로 두어 공공자본이 생산적이지 않게 하세요.")),
     ("consumption share <= 0",
-     "Output has four uses: Y = C + I + Iᴳ + Gᶜ. In the long run private investment I "
-     "must replace the capital that wears out, I = δ·K, and the capital stock is pinned "
-     "down by the after-tax return to capital. Public investment Iᴳ and in-kind transfer "
-     "Gᶜ use up output directly (cash transfer Gᵀ only moves income, so it does not). "
-     "Here private investment plus the resource-using parts of G already take all of "
-     "output, so nothing is left for private consumption, which cannot be zero or "
-     "negative.",
-     "Lower G/Y (item A1 + C1), or move spending from public investment or in-kind "
-     "transfer toward cash transfer (items A2 and C3)."),
+     L("Output has four uses: Y = C + I + Iᴳ + Gᶜ. In the long run private investment I "
+       "must replace the capital that wears out, I = δ·K, and the capital stock is pinned "
+       "down by the after-tax return to capital. Public investment Iᴳ and in-kind transfer "
+       "Gᶜ use up output directly (cash transfer Gᵀ only moves income, so it does not). "
+       "Here private investment plus the resource-using parts of G already take all of "
+       "output, so nothing is left for private consumption, which cannot be zero or "
+       "negative.",
+       "산출량의 용도는 네 가지입니다: Y = C + I + Iᴳ + Gᶜ. 장기에 민간투자 I는 닳는 자본을 "
+       "대체해야 하므로 I = δ·K이며, 자본스톡은 자본의 세후 수익률로 결정됩니다. 공공투자 Iᴳ와 "
+       "현물이전 Gᶜ는 산출량을 직접 사용합니다(현금이전 Gᵀ는 소득을 옮길 뿐이므로 사용하지 "
+       "않습니다). 여기서는 민간투자와 자원을 사용하는 G의 부분이 이미 산출량을 모두 차지하여 "
+       "민간소비에 남는 것이 없는데, 민간소비는 0이거나 음수일 수 없습니다."),
+     L("Lower G/Y (item A1 + C1), or move spending from public investment or in-kind "
+       "transfer toward cash transfer (items A2 and C3).",
+       "G/Y(항목 A1 + C1)를 낮추거나, 지출을 공공투자나 현물이전에서 현금이전으로 옮기세요"
+       "(항목 A2와 C3).")),
     ("optimizer labor supply",
-     "Optimizers choose hours by equating the value of leisure with what an hour of work "
-     "buys: θ_L·(Cᴼ + φ·Gᶜ)/(1 − Nᴼ) = (1−τⁿ)·w/(1+τᶜ). Their consumption Cᴼ is what "
-     "is left of the economy's private consumption after hand-to-mouth households "
-     "consume. Here optimizers' effective consumption, Cᴼ + φ·Gᶜ, is so large relative "
-     "to their after-tax wage that they would want more leisure than all of their time, "
-     "that is, negative hours. Several forces push this way: optimizers own all the "
-     "capital, so with a large hand-to-mouth share λ each of them is very rich (a strong "
-     "income effect); high labor and consumption taxes cut what an hour of work buys; "
-     "and a high φ makes in-kind transfer count as their own consumption. Hours cannot be "
-     "negative, so no equilibrium exists.",
-     "Lower the hand-to-mouth share λ (item E), the labor or consumption tax's share "
-     "(item B), G/Y (item A1 + C1), or φ (item D)."),
+     L("Optimizers choose hours by equating the value of leisure with what an hour of work "
+       "buys: θ_L·(Cᴼ + φ·Gᶜ)/(1 − Nᴼ) = (1−τⁿ)·w/(1+τᶜ). Their consumption Cᴼ is what "
+       "is left of the economy's private consumption after hand-to-mouth households "
+       "consume. Here optimizers' effective consumption, Cᴼ + φ·Gᶜ, is so large relative "
+       "to their after-tax wage that they would want more leisure than all of their time, "
+       "that is, negative hours. Several forces push this way: optimizers own all the "
+       "capital, so with a large hand-to-mouth share λ each of them is very rich (a strong "
+       "income effect); high labor and consumption taxes cut what an hour of work buys; "
+       "and a high φ makes in-kind transfer count as their own consumption. Hours cannot be "
+       "negative, so no equilibrium exists.",
+       "최적화 가계는 여가의 가치를 한 시간 노동으로 살 수 있는 것과 같게 하여 노동시간을 "
+       "정합니다: θ_L·(Cᴼ + φ·Gᶜ)/(1 − Nᴼ) = (1−τⁿ)·w/(1+τᶜ). 이들의 소비 Cᴼ는 경제의 "
+       "민간소비에서 유동성 제약 가계가 소비하고 남은 것입니다. 여기서는 최적화 가계의 실효 "
+       "소비 Cᴼ + φ·Gᶜ가 세후 임금에 비해 너무 커서, 이들은 주어진 시간 전부보다 많은 여가, "
+       "즉 음의 노동시간을 원합니다. 여러 힘이 이 방향으로 작용합니다. 최적화 가계는 자본을 "
+       "모두 소유하므로 유동성 제약 가계의 비중 λ가 크면 각자가 매우 부유하고(강한 소득효과), "
+       "높은 노동소득세와 소비세는 한 시간 노동으로 살 수 있는 것을 줄이며, 높은 φ는 "
+       "현물이전을 자신의 소비처럼 여기게 합니다. 노동시간은 음수일 수 없으므로 균형이 "
+       "존재하지 않습니다."),
+     L("Lower the hand-to-mouth share λ (item E), the labor or consumption tax's share "
+       "(item B), G/Y (item A1 + C1), or φ (item D).",
+       "유동성 제약 가계의 비중 λ(항목 E), 노동소득세나 소비세의 비중(항목 B), G/Y(항목 A1 + C1), "
+       "또는 φ(항목 D)를 낮추세요.")),
     ("Implied labor supply N=",
-     "Hours come from equating the value of leisure with what an hour of work buys after "
-     "taxes, (1−τⁿ)·w/(1+τᶜ). At these settings that condition has no solution with hours "
-     "between 0 and all of the time endowment: taxes take so much of the reward for work "
-     "that the household would choose to work zero or negative hours, which cannot be an "
-     "equilibrium because it leaves no output to pay for G.",
-     "Lower the labor or consumption tax's share (item B) or G/Y (item A1 + C1)."),
+     L("Hours come from equating the value of leisure with what an hour of work buys after "
+       "taxes, (1−τⁿ)·w/(1+τᶜ). At these settings that condition has no solution with hours "
+       "between 0 and all of the time endowment: taxes take so much of the reward for work "
+       "that the household would choose to work zero or negative hours, which cannot be an "
+       "equilibrium because it leaves no output to pay for G.",
+       "노동시간은 여가의 가치를 세후에 한 시간 노동으로 살 수 있는 것 (1−τⁿ)·w/(1+τᶜ)와 같게 "
+       "하여 정해집니다. 이 설정에서는 0과 시간 부존량 전체 사이의 노동시간으로 이 조건을 "
+       "만족할 수 없습니다. 세금이 노동의 보상을 너무 많이 가져가서 가계가 0이나 음의 "
+       "노동시간을 택하게 되는데, 그러면 G를 조달할 산출량이 남지 않으므로 균형이 될 수 "
+       "없습니다."),
+     L("Lower the labor or consumption tax's share (item B) or G/Y (item A1 + C1).",
+       "노동소득세나 소비세의 비중(항목 B) 또는 G/Y(항목 A1 + C1)를 낮추세요.")),
     ("consumption of one household type",
-     "Private consumption C is shared between the two types: C = λ·Cᴴ + (1−λ)·Cᴼ. "
-     "Hand-to-mouth households consume their after-tax wages plus all of the cash "
-     "transfer Gᵀ. Here their consumption alone exceeds the economy's private "
-     "consumption, so optimizers would be left with zero or negative consumption, which "
-     "is impossible. Cash transfer is so large relative to what output leaves for private "
-     "consumption that it claims more than all of it.",
-     "Lower the cash-transfer share (items A2 and C3), the hand-to-mouth share λ (item E), "
-     "or G/Y (item A1 + C1)."),
+     L("Private consumption C is shared between the two types: C = λ·Cᴴ + (1−λ)·Cᴼ. "
+       "Hand-to-mouth households consume their after-tax wages plus all of the cash "
+       "transfer Gᵀ. Here their consumption alone exceeds the economy's private "
+       "consumption, so optimizers would be left with zero or negative consumption, which "
+       "is impossible. Cash transfer is so large relative to what output leaves for private "
+       "consumption that it claims more than all of it.",
+       "민간소비 C는 두 유형이 나누어 씁니다: C = λ·Cᴴ + (1−λ)·Cᴼ. 유동성 제약 가계는 세후 "
+       "임금과 현금이전 Gᵀ 전부를 소비합니다. 여기서는 이들의 소비만으로 경제의 민간소비를 "
+       "넘어서므로 최적화 가계에는 0이나 음의 소비가 남는데, 이는 불가능합니다. 산출량이 "
+       "민간소비에 남기는 몫에 비해 현금이전이 너무 커서 그 전부보다 많이 차지합니다."),
+     L("Lower the cash-transfer share (items A2 and C3), the hand-to-mouth share λ (item E), "
+       "or G/Y (item A1 + C1).",
+       "현금이전의 비중(항목 A2와 C3), 유동성 제약 가계의 비중 λ(항목 E), 또는 G/Y(항목 A1 + C1)를 "
+       "낮추세요.")),
     ("theta_L <= 0",
-     "The benchmark's labor-leisure condition cannot be met with positive hours: taxes "
-     "take all of what an hour of work buys, so no weight on leisure θ_L makes households "
-     "work the target 20% of their time.",
-     "Lower the benchmark's labor or consumption tax's share or its G/Y (⚙ Benchmark)."),
-    ("cuts a part of government spending below zero",
-     "Item C3 lowers one part of G by more than that part's current level. Spending "
-     "cannot be negative: negative public investment would mean selling off public "
-     "capital every year, negative in-kind transfer would mean households hand goods to "
-     "the government, and negative cash transfer would be a tax, not a transfer.",
-     "Make the cut (C1) smaller, or split it differently across the parts (C3)."),
+     L("The benchmark's labor-leisure condition cannot be met with positive hours: taxes "
+       "take all of what an hour of work buys, so no weight on leisure θ_L makes households "
+       "work the target 20% of their time.",
+       "기준 경제의 노동-여가 조건을 양의 노동시간으로 만족할 수 없습니다. 세금이 한 시간 "
+       "노동으로 살 수 있는 것을 모두 가져가므로, 어떤 여가 가중치 θ_L로도 가계가 목표인 "
+       "시간의 20%를 일하게 할 수 없습니다."),
+     L("Lower the benchmark's labor or consumption tax's share or its G/Y (⚙ Benchmark).",
+       "기준 경제의 노동소득세나 소비세의 비중 또는 G/Y를 낮추세요(⚙ 기준 경제).")),
+    (("cuts a part of government spending below zero", "0 아래로 줄입니다"),
+     L("Item C3 lowers one part of G by more than that part's current level. Spending "
+       "cannot be negative: negative public investment would mean selling off public "
+       "capital every year, negative in-kind transfer would mean households hand goods to "
+       "the government, and negative cash transfer would be a tax, not a transfer.",
+       "항목 C3이 G의 한 부분을 그 부분의 현재 수준보다 더 많이 줄입니다. 지출은 음수일 수 "
+       "없습니다. 음의 공공투자는 매년 공공자본을 팔아 치우는 것이고, 음의 현물이전은 가계가 "
+       "정부에 재화를 건네는 것이며, 음의 현금이전은 이전이 아니라 세금입니다."),
+     L("Make the cut (C1) smaller, or split it differently across the parts (C3).",
+       "삭감(C1)을 줄이거나, 각 부분에 다르게 나누세요(C3).")),
     ("not saddle-path stable",
-     "The steady states themselves exist; what fails is the path between them. "
-     "Optimizers save by looking ahead: how much they consume today depends on the "
-     "after-tax return they expect tomorrow. Normally exactly one path of consumption "
-     "leads the economy to the new steady state (the saddle path). But here the budget "
-     "must balance every year with taxes on capital and labor, so tax rates move with "
-     "the tax base: if households expect less work and capital tomorrow, tomorrow's "
-     "rates must rise to raise the same revenue, which lowers the after-tax reward to "
-     "working and saving, which makes the expectation come true. When G/Y and the "
-     "capital and labor taxes are high, this feedback is strong enough that the "
-     "economy no longer has a unique converging path (Schmitt-Grohé and Uribe, 1997, "
-     "show the same for balanced-budget rules with income taxes). The consumption tax "
-     "does not feed back this way, since it does not tax saving, and public investment "
-     "raises the tax base over time, which weakens the feedback.",
-     "Lower G/Y (item A1 + C1), raise the consumption tax's share (item B), or raise the "
-     "public-investment share (item A2)."),
+     L("The steady states themselves exist; what fails is the path between them. "
+       "Optimizers save by looking ahead: how much they consume today depends on the "
+       "after-tax return they expect tomorrow. Normally exactly one path of consumption "
+       "leads the economy to the new steady state (the saddle path). But here the budget "
+       "must balance every year with taxes on capital and labor, so tax rates move with "
+       "the tax base: if households expect less work and capital tomorrow, tomorrow's "
+       "rates must rise to raise the same revenue, which lowers the after-tax reward to "
+       "working and saving, which makes the expectation come true. When G/Y and the "
+       "capital and labor taxes are high, this feedback is strong enough that the "
+       "economy no longer has a unique converging path (Schmitt-Grohé and Uribe, 1997, "
+       "show the same for balanced-budget rules with income taxes). The consumption tax "
+       "does not feed back this way, since it does not tax saving, and public investment "
+       "raises the tax base over time, which weakens the feedback.",
+       "정상상태 자체는 존재하며, 실패하는 것은 그 사이의 경로입니다. 최적화 가계는 앞을 "
+       "내다보며 저축합니다. 오늘 얼마나 소비할지는 내일 기대하는 세후 수익률에 달려 있습니다. "
+       "보통은 경제를 새 정상상태로 이끄는 소비 경로가 정확히 하나 있습니다(안장경로). 그러나 "
+       "여기서는 예산이 매년 자본과 노동에 대한 세금으로 균형을 이루어야 하므로 세율이 과세 "
+       "기반과 함께 움직입니다. 가계가 내일 노동과 자본이 줄어들 것으로 기대하면, 같은 세수를 "
+       "거두기 위해 내일의 세율이 올라야 하고, 이는 노동과 저축의 세후 보상을 낮추어 그 기대를 "
+       "실현시킵니다. G/Y와 자본소득세·노동소득세가 높으면 이 되먹임이 충분히 강해져 경제에 "
+       "더 이상 유일한 수렴 경로가 없습니다(Schmitt-Grohé and Uribe, 1997은 소득세를 사용하는 "
+       "균형예산 규칙에서 같은 결과를 보였습니다). 소비세는 저축에 과세하지 않으므로 이런 "
+       "되먹임을 만들지 않으며, 공공투자는 시간이 지나며 과세 기반을 키워 되먹임을 "
+       "약화합니다."),
+     L("Lower G/Y (item A1 + C1), raise the consumption tax's share (item B), or raise the "
+       "public-investment share (item A2).",
+       "G/Y(항목 A1 + C1)를 낮추거나, 소비세의 비중(항목 B) 또는 공공투자의 비중(항목 A2)을 "
+       "높이세요.")),
     ("Complex eigenvalues",
-     "The path from the old to the new steady state would oscillate: capital and "
-     "consumption would overshoot and swing back and forth around the new steady "
-     "state. This happens when the year-to-year feedback between tax rates and the tax "
-     "base, described for the saddle path, is strong but not quite strong enough to "
-     "remove the saddle path altogether. This simplified solver handles only paths that "
-     "converge without oscillating.",
-     "Lower G/Y (item A1 + C1) or the capital and labor taxes' shares (item B)."),
+     L("The path from the old to the new steady state would oscillate: capital and "
+       "consumption would overshoot and swing back and forth around the new steady "
+       "state. This happens when the year-to-year feedback between tax rates and the tax "
+       "base, described for the saddle path, is strong but not quite strong enough to "
+       "remove the saddle path altogether. This simplified solver handles only paths that "
+       "converge without oscillating.",
+       "기존 정상상태에서 새 정상상태로 가는 경로가 진동합니다. 자본과 소비가 새 정상상태를 "
+       "지나쳤다가 그 주위를 오르내립니다. 이는 안장경로에서 설명한 세율과 과세 기반 사이의 "
+       "해마다의 되먹임이 강하지만 안장경로를 완전히 없앨 만큼 강하지는 않을 때 나타납니다. "
+       "이 단순화된 풀이 방법은 진동 없이 수렴하는 경로만 다룹니다."),
+     L("Lower G/Y (item A1 + C1) or the capital and labor taxes' shares (item B).",
+       "G/Y(항목 A1 + C1) 또는 자본소득세와 노동소득세의 비중(항목 B)을 낮추세요.")),
 ]
 
 
 def explain_failure(message):
-    """The model's message plus why it happens, in economic terms, and what to change."""
+    """The model's message plus why it happens, in economic terms, and what to change.
+    A key may be a tuple of alternatives (the English and Korean wording of a message)."""
     for key, why, fix in FAILURE_ECONOMICS:
-        if key in message:
-            return (f"{message}\n\n**Why this fails, in economic terms.** {why}\n\n"
-                    f"**What to change.** {fix}")
+        if any(k in message for k in (key if isinstance(key, tuple) else (key,))):
+            return (f"{message}\n\n" + L("**Why this fails, in economic terms.** ",
+                                         "**경제학적으로 실패하는 이유.** ") + why + "\n\n"
+                    + L("**What to change.** ", "**바꿀 것.** ") + fix)
     return message
 
 
@@ -768,20 +985,24 @@ except RuntimeError as exc:  # raised by _solve_saddle_path only
     except Exception as exc2:  # noqa: BLE001 -- steady state itself is infeasible
         error = str(exc2)
 
-st.title("Fiscal Policy in General Equilibrium")
-st.caption("Public Economics · Prof. Dr. Gyun Cheol Gu")
+st.title(L("Fiscal Policy in General Equilibrium", "일반균형에서의 재정정책"))
+st.caption(L("Public Economics · Prof. Dr. Gyun Cheol Gu", "공공경제학 · 구균철 교수"))
 
 if error:
-    st.error("These parameters don't yield a valid equilibrium: " + explain_failure(error))
+    st.error(L("These parameters don't yield a valid equilibrium: ",
+               "이 모수에서는 유효한 균형이 존재하지 않습니다: ") + explain_failure(error))
     st.stop()
 
 if path_error:
     st.warning(
-        "⚠️ At these settings the transition path cannot be computed. "
+        L("⚠️ At these settings the transition path cannot be computed. ",
+          "⚠️ 이 설정에서는 이행경로를 계산할 수 없습니다. ")
         + explain_failure(path_error)
-        + "\n\nThe **steady-state comparisons and long-run multipliers below are still "
-        "exact**; only the transition-path charts and impact multipliers need a "
-        "converging path and are skipped."
+        + L("\n\nThe **steady-state comparisons and long-run multipliers below are still "
+            "exact**; only the transition-path charts and impact multipliers need a "
+            "converging path and are skipped.",
+            "\n\n아래의 **정상상태 비교와 장기 승수는 여전히 정확합니다**. 수렴하는 경로가 "
+            "필요한 이행경로 그래프와 충격 승수만 생략됩니다.")
     )
 
 # --------------------------------------------------------------------------
@@ -848,49 +1069,63 @@ def settings_comparison():
         rows.append((item, triple(a) + unit, triple(b) + unit, chg,
                      f"{triple(a)}{unit} → {triple(b)}{unit}"))
 
-    add("A1. Total gov't spending, G/Y", BENCH_s_G_pct, s_G_new_pct, "%", "%p")
-    add3("A2. Composition of G: Iᴳ / Gᶜ / Gᵀ",
+    add(L("A1. Total gov't spending, G/Y", "A1. 총정부지출, G/Y"), BENCH_s_G_pct, s_G_new_pct, "%", "%p")
+    add3(L("A2. Composition of G: Iᴳ / Gᶜ / Gᵀ", "A2. G의 구성: Iᴳ / Gᶜ / Gᵀ"),
          (BENCH_f_IG_pct, BENCH_f_GC_pct, BENCH_f_GT_pct), (f_IG_pct, f_GC_pct, f_GT_pct),
          "%", "%p")
-    k, n, c = (100 * x for x in tax_mix_v)
-    add3("B1. Tax mix: labor / capital / consumption",
-         (BENCH_f_N_pct, BENCH_f_K_pct, BENCH_f_C_pct), (n, k, c), "%", "%p")
-    add("B2. Hand-to-mouth labor-tax rate, h", BENCH_htm_pct, htm_pct, "% of τⁿ", "%p")
-    how = "permanent" if permanent else f"temporary, {duration_years} year(s)"
-    shock = f"{diff(0, dG_pct, '%p')}, {how}; split {triple(dX_pct)}%p"
+    k, n, c, ls = (100 * x for x in tax_mix_v)
+    add3(L("B1. Tax mix: labor / capital / consumption / lump-sum",
+           "B1. 세수 구성: 노동 / 자본 / 소비 / 정액"),
+         (BENCH_f_N_pct, BENCH_f_K_pct, BENCH_f_C_pct, BENCH_f_L_pct), (n, k, c, ls), "%", "%p")
+    add(L("B2. Hand-to-mouth labor-tax rate, h", "B2. 유동성 제약 가계의 노동소득세율, h"),
+        BENCH_htm_pct, htm_pct, L("% of τⁿ", "% (τⁿ 대비)"), "%p")
+    how = (L("permanent", "영구") if permanent
+           else L(f"temporary, {duration_years} year(s)", f"일시, {duration_years}년"))
+    shock = f"{diff(0, dG_pct, '%p')}, {how}; {L('split', '구성')} {triple(dX_pct)}%p"
+    c_item = L("C. Change in G/Y (C1, C2, C3)", "C. G/Y 변화 (C1, C2, C3)")
     if dG_pct == 0:
-        rows.append(("C. Change in G/Y (C1, C2, C3)", "none", "none", "", ""))
+        rows.append((c_item, L("none", "없음"), L("none", "없음"), "", ""))
     else:
-        rows.append(("C. Change in G/Y (C1, C2, C3)",
-                     "S1/S2: none<br>S3: same as (B), "
-                     f"G/Y {num(BENCH_s_G_pct)}% → {num(BENCH_s_G_pct + dG_pct)}%",
+        rows.append((c_item,
+                     L("S1/S2: none<br>S3: same as (B), ", "S1/S2: 없음<br>S3: (B)와 같음, ")
+                     + f"G/Y {num(BENCH_s_G_pct)}% → {num(BENCH_s_G_pct + dG_pct)}%",
                      f"{shock}<br>G/Y {num(s_G_new_pct)}% → {num(s_G_new_pct + dG_pct)}%",
-                     "S1/S2: part of (B) only<br>S3: applied to both",
+                     L("S1/S2: part of (B) only<br>S3: applied to both",
+                       "S1/S2: (B)에만 포함<br>S3: 둘 다에 적용"),
                      f"{diff(0, dG_pct, '%p')} ({how})"))
-    add("D. Value of in-kind transfer, φ", BENCH_phi, phi)
-    add("E. Hand-to-mouth share, λ", BENCH_lam, lam)
-    add("F. Public-capital productivity, θ_G", BENCH_theta_G, theta_G)
+    add(L("D. Value of in-kind transfer, φ", "D. 현물이전의 가치, φ"), BENCH_phi, phi)
+    add(L("E. Hand-to-mouth share, λ", "E. 유동성 제약 가계의 비중, λ"), BENCH_lam, lam)
+    add(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"), BENCH_theta_G, theta_G)
 
     changes = [f"{r[0].split('. ')[0]} {r[4]}" for r in rows if r[3]]
     s3_changes = [x for x in changes if not x.startswith("C ")]
     if changes:
-        s12 = "**S1/S2 compare the benchmark (A) with these changes (B):** " + "; ".join(changes) + "."
+        s12 = L("**S1/S2 compare the benchmark (A) with these changes (B):** ",
+                "**S1/S2는 기준 경제 (A)와 다음 변화를 반영한 (B)를 비교합니다:** ") \
+            + "; ".join(changes) + "."
     else:
-        s12 = ("**The current settings are the benchmark**, so (A) and (B) are the same "
-               "economy. Change a sidebar item and click **▶ Run** to compare.")
+        s12 = L("**The current settings are the benchmark**, so (A) and (B) are the same "
+                "economy. Change a sidebar item and click **▶ Run** to compare.",
+                "**현재 설정이 기준 경제와 같으므로** (A)와 (B)는 같은 경제입니다. 비교하려면 "
+                "제어판의 항목을 바꾸고 **▶ 실행**을 누르세요.")
     if dG_pct == 0:
-        s3 = "**S3** needs a change in G/Y (item C1 ≠ 0)."
+        s3 = L("**S3** needs a change in G/Y (item C1 ≠ 0).", "**S3**에는 G/Y의 변화(항목 C1 ≠ 0)가 필요합니다.")
     elif s3_changes:
-        s3 = (f"**S3 applies the same change in G/Y ({shock}) to both (A) and (B)**, so its "
-              "multipliers differ only because of: " + "; ".join(s3_changes) + ".")
+        s3 = L(f"**S3 applies the same change in G/Y ({shock}) to both (A) and (B)**, so its "
+               "multipliers differ only because of: ",
+               f"**S3은 같은 G/Y 변화({shock})를 (A)와 (B)에 모두 적용하므로**, 두 승수는 다음 "
+               "차이 때문에만 달라집니다: ") + "; ".join(s3_changes) + "."
     else:
-        s3 = (f"**S3 applies the same change in G/Y ({shock}) to both (A) and (B)**; nothing "
-              "else differs, so their multipliers are identical.")
+        s3 = L(f"**S3 applies the same change in G/Y ({shock}) to both (A) and (B)**; nothing "
+               "else differs, so their multipliers are identical.",
+               f"**S3은 같은 G/Y 변화({shock})를 (A)와 (B)에 모두 적용합니다.** 다른 차이가 "
+               "없으므로 두 승수는 같습니다.")
     st.markdown(s12 + "  \n" + s3)
 
-    head = ("<tr><th class='item'>Item</th><th>(A) Benchmark"
-            + (" (your own)" if "bench" in st.session_state else "")
-            + "</th><th>(B) Current settings</th><th>Change, (B) − (A)</th></tr>")
+    head = ("<tr><th class='item'>" + L("Item", "항목") + "</th><th>" + L("(A) Benchmark", "(A) 기준 경제")
+            + (L(" (your own)", " (직접 설정)") if "bench" in st.session_state else "")
+            + "</th><th>" + L("(B) Current settings", "(B) 현재 설정") + "</th><th>"
+            + L("Change, (B) − (A)", "변화, (B) − (A)") + "</th></tr>")
     body = "".join(
         f"<tr class='{'chg' if chg else ''}'><td class='item'>{item}</td>"
         f"<td>{a}</td><td>{'<b>' + b + '</b>' if chg else b}</td>"
@@ -906,14 +1141,16 @@ def settings_comparison():
         ".cmp-table tr.chg td.delta{color:#e08600;}"
         "</style>"
         f"<table class='cmp-table'>{head}{body}</table>", unsafe_allow_html=True)
-    st.caption("Highlighted rows differ from the benchmark. The table shows the settings "
-               "last applied with ▶ Run; items rescaled to 100% are shown after rescaling.")
+    st.caption(L("Highlighted rows differ from the benchmark. The table shows the settings "
+                 "last applied with ▶ Run; items rescaled to 100% are shown after rescaling.",
+                 "강조된 행은 기준 경제와 다른 항목입니다. 표는 마지막으로 ▶ 실행을 눌렀을 때의 "
+                 "설정을 보여 주며, 100%로 조정된 항목은 조정 후의 값으로 표시됩니다."))
 
 
-st.subheader("What Is Being Compared")
+st.subheader(L("What Is Being Compared", "무엇을 비교하는가"))
 settings_comparison()
 
-st.info(
+st.info(L(
     "**What this page compares.** **S1** and **S2** compare two economies: **(A) the "
     "benchmark**, a fixed reference economy (described under S1; change it with "
     "⚙ Benchmark), and **(B) the economy under the sidebar's current settings** (items "
@@ -922,36 +1159,59 @@ st.info(
     "spending, by item C (a rise or a cut, split as in item C3, for the time set in item "
     "C2), in both (A) and "
     "the current settings at A1, and compares how much each variable changes per dollar "
-    "of the change in spending (the multiplier)."
-)
-st.subheader("S1. Comparison between Old and New Equilibrium")
-st.write("Exact, closed-form solution of the model's long-run (“great ratios”) "
-         f"equilibrium: the **benchmark scenario** (tax revenue {BENCH_f_N_pct:.0f}% labor "
-         f"tax, {BENCH_f_K_pct:.0f}% capital tax, {BENCH_f_C_pct:.0f}% consumption tax; "
-         f"θ_G={BENCH_theta_G:.2f}, r={BENCH_r_pct}%, G/Y={BENCH_s_G_pct:.0f}% split into "
-         f"{BENCH_f_IG_pct:.0f}% public investment, {BENCH_f_GC_pct:.0f}% in-kind transfer and "
-         f"{BENCH_f_GT_pct:.0f}% cash transfer, φ={BENCH_phi:.2f}, hand-to-mouth share "
-         f"λ={BENCH_lam:.2f}, hand-to-mouth labor-tax rate h={BENCH_htm_pct:.0f}% of the "
-         f"optimizers'; θ_N=0.58 and δ=10%) vs. "
-         "**whatever the sidebar is currently set to**.")
+    "of the change in spending (the multiplier).",
+    "**이 페이지가 비교하는 것.** **S1**과 **S2**는 두 경제를 비교합니다. **(A) 기준 경제**는 "
+    "고정된 참조 경제이며(S1에 설명되어 있고, ⚙ 기준 경제로 바꿀 수 있음), **(B)는 제어판의 "
+    "현재 설정(항목 A~F)을 따르는 경제**로 G/Y = A1 + C1입니다. S1은 두 경제의 장기균형을 "
+    "비교하고, S2는 경제가 (A)에서 (B)로 옮겨 가는 과정을 해마다 따라갑니다. **S3**은 "
+    "(A)와 A1에서의 현재 설정 모두에서 정부지출만 항목 C만큼 바꾸고(증가 또는 삭감, 항목 C3의 "
+    "구성, 항목 C2의 기간), 지출 변화 1원당 각 변수가 얼마나 변하는지(승수)를 비교합니다."))
+st.subheader(L("S1. Comparison between Old and New Equilibrium", "S1. 기존 균형과 새 균형의 비교"))
+st.write(L("Exact, closed-form solution of the model's long-run (“great ratios”) "
+           f"equilibrium: the **benchmark scenario** (tax revenue {BENCH_f_N_pct:.0f}% labor "
+           f"tax, {BENCH_f_K_pct:.0f}% capital tax, {BENCH_f_C_pct:.0f}% consumption tax, "
+           f"{BENCH_f_L_pct:.0f}% lump-sum tax; "
+           f"θ_G={BENCH_theta_G:.2f}, r={BENCH_r_pct}%, G/Y={BENCH_s_G_pct:.0f}% split into "
+           f"{BENCH_f_IG_pct:.0f}% public investment, {BENCH_f_GC_pct:.0f}% in-kind transfer and "
+           f"{BENCH_f_GT_pct:.0f}% cash transfer, φ={BENCH_phi:.2f}, hand-to-mouth share "
+           f"λ={BENCH_lam:.2f}, hand-to-mouth labor-tax rate h={BENCH_htm_pct:.0f}% of the "
+           f"optimizers'; θ_N=0.58 and δ=10%) vs. "
+           "**whatever the sidebar is currently set to**.",
+           "모형의 장기(“대비율”) 균형을 닫힌 형태로 정확히 푼 결과입니다. **기준 시나리오**"
+           f"(세수 구성 노동소득세 {BENCH_f_N_pct:.0f}%, 자본소득세 {BENCH_f_K_pct:.0f}%, "
+           f"소비세 {BENCH_f_C_pct:.0f}%, 정액세 {BENCH_f_L_pct:.0f}%; θ_G={BENCH_theta_G:.2f}, "
+           f"r={BENCH_r_pct}%, "
+           f"G/Y={BENCH_s_G_pct:.0f}%를 공공투자 {BENCH_f_IG_pct:.0f}%, 현물이전 "
+           f"{BENCH_f_GC_pct:.0f}%, 현금이전 {BENCH_f_GT_pct:.0f}%로 나눔, φ={BENCH_phi:.2f}, "
+           f"유동성 제약 가계의 비중 λ={BENCH_lam:.2f}, 유동성 제약 가계의 노동소득세율 "
+           f"h=최적화 가계의 {BENCH_htm_pct:.0f}%; θ_N=0.58, δ=10%)와 **제어판의 현재 설정**을 "
+           "비교합니다."))
 if not permanent:
-    st.info(f"**The change in item C1 is temporary (item C2).** G/Y is A1 + C1 = "
-            f"{s_G_new_pct + dG_pct:.1f}% for {duration_years} year(s) and then returns to "
-            f"A1's {s_G_new_pct:.1f}%, while the other current settings stay. So column (B) "
-            "is the equilibrium the economy ends at: the current settings with G/Y = A1. The "
-            "years don't change that equilibrium, but they do change the path to it and so "
-            "the accumulated welfare rows, which add up the same path as S2.")
+    st.info(L(f"**The change in item C1 is temporary (item C2).** G/Y is A1 + C1 = "
+              f"{s_G_new_pct + dG_pct:.1f}% for {duration_years} year(s) and then returns to "
+              f"A1's {s_G_new_pct:.1f}%, while the other current settings stay. So column (B) "
+              "is the equilibrium the economy ends at: the current settings with G/Y = A1. The "
+              "years don't change that equilibrium, but they do change the path to it and so "
+              "the accumulated welfare rows, which add up the same path as S2.",
+              f"**항목 C1의 변화는 일시적입니다(항목 C2).** G/Y는 {duration_years}년 동안 "
+              f"A1 + C1 = {s_G_new_pct + dG_pct:.1f}%였다가 A1의 {s_G_new_pct:.1f}%로 돌아가며, "
+              "다른 현재 설정은 그대로입니다. 따라서 (B) 열은 경제가 최종적으로 도달하는 균형, 즉 "
+              "G/Y = A1인 현재 설정입니다. 기간은 이 균형을 바꾸지 않지만 그곳까지의 경로를 "
+              "바꾸므로, S2와 같은 경로를 합산하는 누적 후생 행을 바꿉니다."))
 
 if benchmark_error:
-    st.error("Could not compute the benchmark steady state: " + explain_failure(benchmark_error))
+    st.error(L("Could not compute the benchmark steady state: ", "기준 경제의 정상상태를 계산할 수 없습니다: ")
+             + explain_failure(benchmark_error))
 else:
-    bench_left_label = "(A) Benchmark's initial equilibrium"
-    bench_right_label = ("(B) Current settings' long-run equilibrium" if permanent else
-                         f"(B) Current settings' long-run equilibrium, G/Y back at A1 = {s_G_new_pct:.1f}%")
+    bench_left_label = L("(A) Benchmark's initial equilibrium", "(A) 기준 경제의 초기 균형")
+    bench_right_label = (L("(B) Current settings' long-run equilibrium", "(B) 현재 설정의 장기균형")
+                         if permanent else
+                         L(f"(B) Current settings' long-run equilibrium, G/Y back at A1 = {s_G_new_pct:.1f}%",
+                           f"(B) 현재 설정의 장기균형, G/Y는 A1 = {s_G_new_pct:.1f}%로 복귀"))
     # With a temporary change (item C2) G/Y returns to A1, so the economy settles at
     # ss_reverted: the current settings at G/Y = A1, as in S2.
     ss_B = ss_current if permanent else ss_reverted
-    bench_pct_label = "(C) % or %p change"
+    bench_pct_label = L("(C) % or %p change", "(C) 변화율(%) 또는 변화폭(%p)")
 
     # Household-type rows need hand-to-mouth households in both scenarios.
     show_types = ss_benchmark.lam > 0 and ss_B.lam > 0
@@ -975,15 +1235,19 @@ else:
                                       1.0 / (1.0 + r_v), theta_L_bench, phi_v)
         except Exception:  # noqa: BLE001
             gains_acc = {"O": np.nan, "H": np.nan, "all": np.nan}
-        for label, k in (("per optimizer", "O"), ("per hand-to-mouth household", "H"),
-                         ("per person, average", "all")):
-            for part, gains in (("new equilibrium", gains_ss), ("accumulated, old to new equilibrium", gains_acc)):
-                var = f"Welfare index, {label}: {part} (A = 100)"
-                bench_rows.append(("Welfare", var, 100.0))
-                current_rows.append(("Welfare", var, 100.0 + gains[k]))
+        for label, k in ((L("per optimizer", "최적화 가계 1인당"), "O"),
+                         (L("per hand-to-mouth household", "유동성 제약 가계 1인당"), "H"),
+                         (L("per person, average", "1인당 평균"), "all")):
+            for part, gains in ((L("new equilibrium", "새 균형"), gains_ss),
+                                (L("accumulated, old to new equilibrium", "누적, 기존 균형에서 새 균형까지"),
+                                 gains_acc)):
+                var = L(f"Welfare index, {label}: {part} (A = 100)", f"후생지수, {label}: {part} (A = 100)")
+                bench_rows.append((L("Welfare", "후생"), var, 100.0))
+                current_rows.append((L("Welfare", "후생"), var, 100.0 + gains[k]))
+    CAT, VAR = L("Category", "구분"), L("Variable", "변수")
     bench_table = pd.DataFrame({
-        "Category": [cat for cat, _, _ in bench_rows],
-        "Variable": numbered(bench_rows),
+        CAT: [cat for cat, _, _ in bench_rows],
+        VAR: numbered(bench_rows),
         bench_left_label: [x for _, _, x in bench_rows],
         bench_right_label: [x for _, _, x in current_rows],
     })
@@ -995,34 +1259,39 @@ else:
     # the Gini rows show the difference (B) − (A), since a % change of a rate or of a
     # Gini coefficient is hard to read.
     bench_pct_change = bench_table[bench_pct_label].copy()
-    pp_rows = (bench_table["Variable"].str.contains(" rate")
-               & bench_table["Variable"].str.strip().str.endswith("(%)"))
-    gini_rows = bench_table["Variable"].str.contains("Gini coefficient")
+    # Rates measured in % ("... rate ... (%)", "...율 ... (%)") and the Gini rows.
+    pp_rows = ((bench_table[VAR].str.contains(" rate") | bench_table[VAR].str.contains("율"))
+               & bench_table[VAR].str.strip().str.endswith("(%)"))
+    gini_rows = bench_table[VAR].str.contains("Gini coefficient|지니계수")
     diff_rows = pp_rows | gini_rows
     bench_table.loc[diff_rows, bench_pct_label] = (bench_table.loc[diff_rows, bench_right_label]
                                                    - bench_table.loc[diff_rows, bench_left_label])
 
+    NA = L("n/a", "해당 없음")
     st.dataframe(
         bench_table.style
-        .format("{:.4f}", subset=[bench_left_label, bench_right_label], na_rep="n/a")
-        .format("{:+.2f}%", subset=pd.IndexSlice[~diff_rows, [bench_pct_label]], na_rep="n/a")
-        .format("{:+.2f}%p", subset=pd.IndexSlice[pp_rows, [bench_pct_label]], na_rep="n/a")
-        .format("{:+.4f}", subset=pd.IndexSlice[gini_rows, [bench_pct_label]], na_rep="n/a"),
+        .format("{:.4f}", subset=[bench_left_label, bench_right_label], na_rep=NA)
+        .format("{:+.2f}%", subset=pd.IndexSlice[~diff_rows, [bench_pct_label]], na_rep=NA)
+        .format("{:+.2f}%p", subset=pd.IndexSlice[pp_rows, [bench_pct_label]], na_rep=NA)
+        .format("{:+.4f}", subset=pd.IndexSlice[gini_rows, [bench_pct_label]], na_rep=NA),
         hide_index=True,
         use_container_width=True,
     )
 
     def row_numbers(rows):
-        return ", ".join(v.split(".")[0].strip() for v in bench_table.loc[rows, "Variable"])
+        return ", ".join(v.split(".")[0].strip() for v in bench_table.loc[rows, VAR])
 
-    note = ("Column (C) shows the % change, or the change in percentage points (%p) for the "
-            f"rates measured in % (rows {row_numbers(pp_rows)}).")
+    note = L("Column (C) shows the % change, or the change in percentage points (%p) for the "
+             f"rates measured in % (rows {row_numbers(pp_rows)}).",
+             f"(C) 열은 변화율(%)을 보여 주며, %로 측정되는 비율(행 {row_numbers(pp_rows)})은 "
+             "%포인트(%p) 변화를 보여 줍니다.")
     if gini_rows.any():
-        note += (f" **Exception:** for the Gini coefficients (rows {row_numbers(gini_rows)}), "
-                 "it shows the difference (B) − (A).")
+        note += L(f" **Exception:** for the Gini coefficients (rows {row_numbers(gini_rows)}), "
+                  "it shows the difference (B) − (A).",
+                  f" **예외:** 지니계수(행 {row_numbers(gini_rows)})는 차이 (B) − (A)를 보여 줍니다.")
     st.caption(note)
     if show_types:
-        st.caption(
+        st.caption(L(
             "**Inequality** compares the two household types in each steady state; higher "
             "means more inequality. **Welfare** is an index with (A) = 100: (B) is 100 plus "
             "a consumption-equivalent gain, the % rise in (A)'s consumption, every year, that "
@@ -1032,32 +1301,47 @@ else:
             "lifetime utility from year 0, when the economy still has (A)'s capital, through "
             f"the years of adjustment (summed to year {WELFARE_LAST_YEAR}, then held), "
             "discounted with β = 1/(1+r). S2's Welfare tab shows both year by year. All are "
-            "valued with the current φ (item D)."
-        )
+            "valued with the current φ (item D).",
+            "**불평등**은 각 정상상태에서 두 가계 유형을 비교하며, 값이 클수록 불평등이 큽니다. "
+            "**후생**은 (A) = 100인 지수입니다. (B)는 100에 소비 등가 이득, 즉 가계가 (B)에서와 "
+            "똑같이 행복해지려면 (A)의 소비가 매년 몇 % 늘어나야 하는지를 더한 값이므로, 변화율이 "
+            "곧 그 이득입니다. **새 균형**은 두 정상상태만 비교합니다. 즉 (A) 대신 (B)에서 사는 "
+            "것입니다. **누적, 기존 균형에서 새 균형까지**는 이동 전체를 셉니다. 경제가 아직 (A)의 "
+            "자본을 가진 0년 차부터 조정 기간 내내의 생애 효용을 β = 1/(1+r)로 할인하여 "
+            f"합산합니다({WELFARE_LAST_YEAR}년 차까지 합산하고 그 뒤는 고정). S2의 후생 "
+            "탭은 두 값을 해마다 보여 줍니다. 모두 현재의 φ(항목 D)로 평가합니다."
+        ))
 
     # One bar for every row of the table above, in the same order.
-    bench_bar_vars = bench_table["Variable"].str.strip().tolist()
+    bench_bar_vars = bench_table[VAR].str.strip().tolist()
     # Rounded so floating-point noise (e.g. -3e-14% when (B) equals (A)) draws no bar.
     bench_bar_heights = bench_pct_change.fillna(0.0).round(8).values + 0.0
-    bench_bar_text = [("n/a" if pd.isna(v) else f"{v:+.2f}%") for v in bench_pct_change.values]
+    bench_bar_text = [(NA if pd.isna(v) else f"{v:+.2f}%") for v in bench_pct_change.values]
     fig_bench_bar = go.Figure(go.Bar(x=bench_bar_vars, y=bench_bar_heights,
                                       marker_color=["#2563eb" if v >= 0 else "#dc2626" for v in bench_bar_heights],
                                       text=bench_bar_text, textposition="outside"))
-    fig_bench_bar.update_layout(title="% change from the benchmark scenario",
-                                 yaxis_title="% change", height=520, margin=dict(t=50, b=20))
+    fig_bench_bar.update_layout(title=L("% change from the benchmark scenario", "기준 시나리오 대비 변화율(%)"),
+                                 yaxis_title=L("% change", "변화율(%)"), height=520, margin=dict(t=50, b=20))
     st.plotly_chart(fig_bench_bar, use_container_width=True)
 
-    st.subheader("S2. Transition from Old to New Equilibrium")
-    st.write("Perfect-foresight transition path, imagining the "
-             "economy starts with the benchmark's capital stocks and this new "
-             "regime -- tax mix, composition, φ, θ_G, and household types -- is put permanently in "
-             "place at year 0. **G/Y specifically respects the Duration control "
-             "(item C2)**: Permanent means it jumps to A1 + C1 and stays; Temporary means it "
-             f"is A1 + C1 for the chosen number of years and then returns to A1's "
-             f"{s_G_new_pct:.1f}% (everything else stays at current settings). "
-             "Every chart shows **levels, in the same units as S1's table**. In each "
-             "chart the dotted gray line is the benchmark level (column A) and the dashed "
-             "line is the level the path settles at in the new equilibrium.")
+    st.subheader(L("S2. Transition from Old to New Equilibrium", "S2. 기존 균형에서 새 균형으로의 이행"))
+    st.write(L("Perfect-foresight transition path, imagining the "
+               "economy starts with the benchmark's capital stocks and this new "
+               "regime -- tax mix, composition, φ, θ_G, and household types -- is put permanently in "
+               "place at year 0. **G/Y specifically respects the Duration control "
+               "(item C2)**: Permanent means it jumps to A1 + C1 and stays; Temporary means it "
+               f"is A1 + C1 for the chosen number of years and then returns to A1's "
+               f"{s_G_new_pct:.1f}% (everything else stays at current settings). "
+               "Every chart shows **levels, in the same units as S1's table**. In each "
+               "chart the dotted gray line is the benchmark level (column A) and the dashed "
+               "line is the level the path settles at in the new equilibrium.",
+               "완전예견 이행경로입니다. 경제가 기준 경제의 자본스톡에서 출발하고, 새로운 체제(세수 "
+               "구성, 지출 구성, φ, θ_G, 가계 유형)가 0년 차에 영구적으로 도입된다고 가정합니다. "
+               "**G/Y만은 지속 기간 설정(항목 C2)을 따릅니다.** 영구이면 A1 + C1로 뛰어올라 그대로 "
+               "머물고, 일시이면 정한 연수 동안 A1 + C1이었다가 A1의 "
+               f"{s_G_new_pct:.1f}%로 돌아갑니다(다른 설정은 현재 설정 그대로). 모든 그래프는 "
+               "**S1의 표와 같은 단위의 수준**을 보여 줍니다. 각 그래프에서 회색 점선은 기준 경제의 "
+               "수준((A) 열), 파선은 경로가 새 균형에서 도달하는 수준입니다."))
     try:
         cumulative_path = regime_transition_path(ss_benchmark, ss_current, ss_reverted=ss_reverted,
                                                   permanent=permanent, duration_years=duration_years,
@@ -1065,8 +1349,9 @@ else:
     except Exception as exc:  # noqa: BLE001
         cumulative_path = None
         # The same failure as Section S3's path is explained once, at the top of the page.
-        st.error("Could not compute the cumulative transition path: " +
-                 (f"{exc} The reason is explained at the top of the page."
+        st.error(L("Could not compute the cumulative transition path: ", "누적 이행경로를 계산할 수 없습니다: ") +
+                 (f"{exc} " + L("The reason is explained at the top of the page.",
+                                "이유는 페이지 맨 위에 설명되어 있습니다.")
                   if path_error and str(exc) == path_error else explain_failure(str(exc))))
 
 if not benchmark_error and cumulative_path is not None:
@@ -1078,7 +1363,7 @@ if not benchmark_error and cumulative_path is not None:
     perf_bad = ~np.isfinite(perf["Y"]) | ~np.isfinite(perf["income_O"])
     if show_types:
         perf_bad |= ~np.isfinite(perf["CH"])
-    perf_warning = (
+    perf_warning = L(
         f"In {int(perf_bad.sum())} year(s) of the transition (from year "
         f"{int(np.argmax(perf_bad))}) the model's exact equations have no solution: "
         "the economy starts so far from its new steady state (for example, with far "
@@ -1093,7 +1378,19 @@ if not benchmark_error and cumulative_path is not None:
         "hours. In reality households would adjust gradually, but this approximation "
         "cannot follow them that far from the steady state.\n\n"
         "**What to change.** Make the policy change smaller: a smaller C1, or current "
-        "settings closer to the benchmark.")
+        "settings closer to the benchmark.",
+        f"이행과정 중 {int(perf_bad.sum())}개 연도({int(np.argmax(perf_bad))}년 차부터)에서 "
+        "모형의 정확한 방정식에 해가 없습니다. 경제가 새 정상상태에서 너무 멀리 떨어져 "
+        "출발하여(예: 필요한 것보다 훨씬 많은 자본) 어떤 가계는 음의 노동시간을 일해야 합니다. "
+        "그 연도는 비워 두며 후생을 계산할 수 없습니다.\n\n"
+        "**경제학적으로 실패하는 이유.** 경로는 새 정상상태 주위에서 경제를 근사하여 "
+        "계산하며, 이 근사는 작은 변화에서 정확합니다. 여기서는 경제가 그 정상상태에서 멀리 "
+        "떨어져 출발하므로, 근사 경로가 최적화 가계에게 세후 임금에 비해 너무 많은 소비를 "
+        "주거나 유동성 제약 가계에게 너무 적게 남겨서, 정확한 노동-여가 조건 "
+        "θ_L·(C + φ·Gᶜ)/(1 − N) = 세후 임금/(1+τᶜ)이 음의 노동시간을 요구합니다. 현실의 가계는 "
+        "점진적으로 조정하겠지만, 이 근사는 정상상태에서 그렇게 멀리까지 따라가지 못합니다.\n\n"
+        "**바꿀 것.** 정책 변화를 줄이세요. C1을 줄이거나 현재 설정을 기준 경제에 더 가깝게 "
+        "하세요.")
     if perf_bad.any():
         st.warning(perf_warning)
 
@@ -1104,70 +1401,105 @@ if not benchmark_error and cumulative_path is not None:
     b, e = ss_benchmark, ss_end
     R_bench = b.theta_K * b.Y / b.K
     s1b_tabs = {
-        "Commodity market": ([("Output Y", from_bench(cp.Y, b.Y), "#2563eb", b.Y),
-                             ("Consumption C", from_bench(cp.C, b.C), "#16a34a", b.C),
-                             ("Investment I", from_bench(cp.I, b.I), "#f59e0b", b.I),
-                             ("Government spending share G/Y (%)", perf["G"] / perf["Y"] * 100,
-                              "#7c3aed", b.G / b.Y * 100)],
-                            "Here the \"shock\" is the *entire* gap between the benchmark and the "
-                            "sidebar's current settings, not a single isolated policy lever. "
-                            "G/Y is government spending as a share of output in each year: it "
-                            "moves with both the spending path and output."),
-        "Capital market": ([("Private capital K", from_bench(cp.K, b.K), "#2563eb", b.K),
-                                     ("Public capital Kᴳ", from_bench(cp.KG, b.KG), "#16a34a", b.KG),
-                                     ("Real interest rate r (%)", (e.r + cp.r_bp / 10000.0) * 100,
-                                      "#7c3aed", b.r * 100),
-                                     ("Rental rate of capital R (%)", perf["R"] * 100, "#f59e0b",
-                                      R_bench * 100)],
-                                    "Watch how far and how fast private (and, if θ_G>0, public) "
-                                    "capital has to move to reach the new regime's steady state. "
-                                    "**r is fixed only in steady state**: there 1 + r = 1/β, so every "
-                                    "steady state (the benchmark, the current settings, the end of "
-                                    "the path) has the same r. **Along the path r is the market "
-                                    "return** and moves: the Euler equation sets "
-                                    "rₜ = (1−τᵏₜ₊₁)·Rₜ₊₁ − δ, the after-tax return on capital "
-                                    "next year. At year 0 capital is stuck at its old level while "
-                                    "hours jump, so R, and with it r, jumps; as capital adjusts, r "
-                                    "returns to the benchmark's. R need not return: in steady state "
-                                    "(1−τᵏ)R = r + δ, so R moves with the capital-tax rate. R comes "
-                                    "from the model's exact equations along the path."),
-        "Labor market": ([("Total Hours N (% of time)", from_bench(cp.N, b.N * 100), "#2563eb", b.N * 100),
-                          ("Real wage w", from_bench(cp.W, b.w), "#dc2626", b.w),
-                          ("Labor productivity Y/N (output per hour)", from_bench(cp.Y - cp.N, b.Y / b.N),
-                           "#16a34a", b.Y / b.N)],
-                         "Labor and the wage jump immediately to reflect the new regime's prices; "
-                         "only capital is predetermined and adjusts gradually. Labor productivity "
-                         "rises when capital per hour rises -- private capital K through saving, "
-                         "public capital Kᴳ through public investment. With a fixed labor share, "
-                         "the wage is that share of labor productivity, w = θ_N·Y/N, so the two "
-                         "move together."),
-        "Gov't expenditure": ([("Government spending G (total)", perf["G"], "#6b7280", b.G),
-                                 ("Public investment Iᴳ", perf["IG"], "#2563eb", b.IG),
-                                 ("In-kind transfer Gᶜ", perf["GC"], "#16a34a", b.GC),
-                                 ("Cash transfer Gᵀ", perf["GT"], "#db2777", b.GT)],
-                                "Each part of G moves to its level in the new equilibrium; a "
-                                "temporary change (item C2) moves each part by its own amount "
-                                "(item C3) for the chosen years."),
-        "Gov't revenue": ([("Government revenue (total)", government_revenue(perf), "#6b7280",
-                            government_revenue(perf_bench)[0]),
-                           ("Capital-tax rate τᵏ (%)", perf["tau_k"] * 100, "#f59e0b", b.tau_k * 100),
-                           ("Labor-tax rate, optimizers τⁿ (%)", perf["tau_n"] * 100, "#2563eb",
-                            b.tau_n * 100)]
-                          + ([("Labor-tax rate, hand-to-mouth τⁿᴴ = h·τⁿ (%)", perf["tau_nH"] * 100,
-                               "#db2777", b.htm_share * b.tau_n * 100)] if show_types else [])
-                          + [("Consumption-tax rate τᶜ (%)", perf["tau_c"] * 100, "#16a34a",
-                              b.tau_c * 100)],
-                  "Tax rates adjust every year so each tax raises its share of G (item B), so "
-                  "total revenue, τᵏ·RK + τⁿ·(optimizers' wages) + h·τⁿ·(hand-to-mouth wages) "
-                  "+ τᶜ·C, equals government spending G every year (a balanced budget). They "
-                  "come from the model's exact equations along the path."),
+        L("Commodity market", "생산물시장"): (
+            [(L("Output Y", "산출량 Y"), from_bench(cp.Y, b.Y), "#2563eb", b.Y),
+             (L("Consumption C", "소비 C"), from_bench(cp.C, b.C), "#16a34a", b.C),
+             (L("Investment I", "투자 I"), from_bench(cp.I, b.I), "#f59e0b", b.I),
+             (L("Government spending share G/Y (%)", "정부지출 비중 G/Y (%)"), perf["G"] / perf["Y"] * 100,
+              "#7c3aed", b.G / b.Y * 100)],
+            L("Here the \"shock\" is the *entire* gap between the benchmark and the "
+              "sidebar's current settings, not a single isolated policy lever. "
+              "G/Y is government spending as a share of output in each year: it "
+              "moves with both the spending path and output.",
+              "여기서 \"충격\"은 하나의 정책 수단이 아니라 기준 경제와 제어판의 현재 설정 사이의 "
+              "*차이 전체*입니다. G/Y는 매년 산출량 대비 정부지출의 비중으로, 지출 경로와 산출량에 "
+              "따라 함께 움직입니다.")),
+        L("Capital market", "자본시장"): (
+            [(L("Private capital K", "민간자본 K"), from_bench(cp.K, b.K), "#2563eb", b.K),
+             (L("Public capital Kᴳ", "공공자본 Kᴳ"), from_bench(cp.KG, b.KG), "#16a34a", b.KG),
+             (L("Real interest rate r (%)", "실질이자율 r (%)"), (e.r + cp.r_bp / 10000.0) * 100,
+              "#7c3aed", b.r * 100),
+             (L("Rental rate of capital R (%)", "자본 임대료율 R (%)"), perf["R"] * 100, "#f59e0b",
+              R_bench * 100)],
+            L("Watch how far and how fast private (and, if θ_G>0, public) "
+              "capital has to move to reach the new regime's steady state. "
+              "**r is fixed only in steady state**: there 1 + r = 1/β, so every "
+              "steady state (the benchmark, the current settings, the end of "
+              "the path) has the same r. **Along the path r is the market "
+              "return** and moves: the Euler equation sets "
+              "rₜ = (1−τᵏₜ₊₁)·Rₜ₊₁ − δ, the after-tax return on capital "
+              "next year. At year 0 capital is stuck at its old level while "
+              "hours jump, so R, and with it r, jumps; as capital adjusts, r "
+              "returns to the benchmark's. R need not return: in steady state "
+              "(1−τᵏ)R = r + δ, so R moves with the capital-tax rate. R comes "
+              "from the model's exact equations along the path.",
+              "새 체제의 정상상태에 이르기 위해 민간자본(θ_G>0이면 공공자본도)이 얼마나 멀리, "
+              "얼마나 빨리 움직여야 하는지 살펴보세요. **r은 정상상태에서만 고정됩니다.** 정상상태에서는 "
+              "1 + r = 1/β이므로 모든 정상상태(기준 경제, 현재 설정, 경로의 끝)의 r이 같습니다. "
+              "**경로를 따라 r은 시장 수익률이며** 움직입니다. 오일러 방정식에 따라 "
+              "rₜ = (1−τᵏₜ₊₁)·Rₜ₊₁ − δ, 즉 다음 해 자본의 세후 수익률입니다. 0년 차에는 자본이 기존 "
+              "수준에 묶여 있는데 노동시간이 뛰므로 R과 r이 뜁니다. 자본이 조정되면서 r은 기준 경제의 "
+              "값으로 돌아갑니다. R은 돌아갈 필요가 없습니다. 정상상태에서 (1−τᵏ)R = r + δ이므로 R은 "
+              "자본소득세율과 함께 움직입니다. R은 경로를 따라 모형의 정확한 방정식에서 구합니다.")),
+        L("Labor market", "노동시장"): (
+            [(L("Total Hours N (% of time)", "총노동시간 N (시간 대비 %)"), from_bench(cp.N, b.N * 100),
+              "#2563eb", b.N * 100),
+             (L("Real wage w", "실질임금 w"), from_bench(cp.W, b.w), "#dc2626", b.w),
+             (L("Labor productivity Y/N (output per hour)", "노동생산성 Y/N (시간당 산출량)"),
+              from_bench(cp.Y - cp.N, b.Y / b.N), "#16a34a", b.Y / b.N)],
+            L("Labor and the wage jump immediately to reflect the new regime's prices; "
+              "only capital is predetermined and adjusts gradually. Labor productivity "
+              "rises when capital per hour rises -- private capital K through saving, "
+              "public capital Kᴳ through public investment. With a fixed labor share, "
+              "the wage is that share of labor productivity, w = θ_N·Y/N, so the two "
+              "move together.",
+              "노동과 임금은 새 체제의 가격을 반영하여 즉시 뜁니다. 자본만 미리 정해져 있어 "
+              "점진적으로 조정됩니다. 시간당 자본이 늘면 노동생산성이 오릅니다. 민간자본 K는 저축을 "
+              "통해, 공공자본 Kᴳ는 공공투자를 통해 늘어납니다. 노동소득분배율이 고정되어 있으므로 "
+              "임금은 노동생산성의 그 비율, w = θ_N·Y/N이며, 두 값은 함께 움직입니다.")),
+        L("Gov't expenditure", "정부지출"): (
+            [(L("Government spending G (total)", "정부지출 G (합계)"), perf["G"], "#6b7280", b.G),
+             (L("Public investment Iᴳ", "공공투자 Iᴳ"), perf["IG"], "#2563eb", b.IG),
+             (L("In-kind transfer Gᶜ", "현물이전 Gᶜ"), perf["GC"], "#16a34a", b.GC),
+             (L("Cash transfer Gᵀ", "현금이전 Gᵀ"), perf["GT"], "#db2777", b.GT)],
+            L("Each part of G moves to its level in the new equilibrium; a "
+              "temporary change (item C2) moves each part by its own amount "
+              "(item C3) for the chosen years.",
+              "G의 각 부분은 새 균형의 수준으로 이동합니다. 일시적 변화(항목 C2)는 정한 연수 동안 "
+              "각 부분을 그 부분의 변화폭(항목 C3)만큼 움직입니다.")),
+        L("Gov't revenue", "정부수입"): (
+            [(L("Government revenue (total)", "정부수입 (합계)"), government_revenue(perf), "#6b7280",
+              government_revenue(perf_bench)[0]),
+             (L("Capital-tax rate τᵏ (%)", "자본소득세율 τᵏ (%)"), perf["tau_k"] * 100, "#f59e0b",
+              b.tau_k * 100),
+             (L("Labor-tax rate, optimizers τⁿ (%)", "노동소득세율, 최적화 가계 τⁿ (%)"),
+              perf["tau_n"] * 100, "#2563eb", b.tau_n * 100)]
+            + ([(L("Labor-tax rate, hand-to-mouth τⁿᴴ = h·τⁿ (%)", "노동소득세율, 유동성 제약 가계 τⁿᴴ = h·τⁿ (%)"),
+                 perf["tau_nH"] * 100, "#db2777", b.htm_share * b.tau_n * 100)] if show_types else [])
+            + [(L("Consumption-tax rate τᶜ (%)", "소비세율 τᶜ (%)"), perf["tau_c"] * 100, "#16a34a",
+                b.tau_c * 100),
+               (L("Lump-sum tax per person T", "1인당 정액세 T"), perf["T"], "#7c3aed",
+                perf_bench["T"][0])],
+            L("Tax rates and the lump-sum tax T adjust every year so each tax raises its "
+              "share of G (item B), so "
+              "total revenue, τᵏ·RK + τⁿ·(optimizers' wages) + h·τⁿ·(hand-to-mouth wages) "
+              "+ τᶜ·C + T, equals government spending G every year (a balanced budget). They "
+              "come from the model's exact equations along the path.",
+              "세율과 정액세 T는 각 세금이 G 중 자기 몫(항목 B)을 거두도록 매년 조정되므로, 총세수 "
+              "τᵏ·RK + τⁿ·(최적화 가계의 임금) + h·τⁿ·(유동성 제약 가계의 임금) + τᶜ·C + T가 매년 "
+              "정부지출 G와 같습니다(균형예산). 세율은 경로를 따라 모형의 정확한 방정식에서 "
+              "구합니다.")),
     }
     if show_types:
-        group_note = ("Per person is one household of the type; group total is the type's part "
-                      "of the economy's total, e.g. (1−λ)·Cᴼ. The two types' group totals add up "
-                      "to the economy's total: (1−λ)·Cᴼ + λ·Cᴴ = C and (1−λ)·Nᴼ + λ·Nᴴ = N. "
-                      "So group totals of hours are in the same unit as N, % of time, and add up "
-                      "to N, not to 100.")
+        group_note = L("Per person is one household of the type; group total is the type's part "
+                       "of the economy's total, e.g. (1−λ)·Cᴼ. The two types' group totals add up "
+                       "to the economy's total: (1−λ)·Cᴼ + λ·Cᴴ = C and (1−λ)·Nᴼ + λ·Nᴴ = N. "
+                       "So group totals of hours are in the same unit as N, % of time, and add up "
+                       "to N, not to 100.",
+                       "1인당은 해당 유형의 한 가계이고, 집단 합계는 경제 전체 중 그 유형의 몫입니다"
+                       "(예: (1−λ)·Cᴼ). 두 유형의 집단 합계를 더하면 경제 전체가 됩니다: "
+                       "(1−λ)·Cᴼ + λ·Cᴴ = C, (1−λ)·Nᴼ + λ·Nᴴ = N. 따라서 노동시간의 집단 합계는 N과 "
+                       "같은 단위(시간 대비 %)이며, 더하면 100이 아니라 N이 됩니다.")
         CO, NO = from_bench(cp.CO, b.CO), from_bench(cp.NO, b.NO * 100)
         CH = from_bench(cp.CH, b.CH)
         o_b, o_e, h_b, h_e = 1 - b.lam, 1 - e.lam, b.lam, e.lam
@@ -1175,25 +1507,37 @@ if not benchmark_error and cumulative_path is not None:
         NH = from_bench(cp.NH, b.NH * 100)
         # The former "Optimizers" and "Hand-to-mouth" tabs in one: optimizers' charts in
         # the left column, hand-to-mouth households' in the right, row by row.
-        opt_specs = [("Optimizers: consumption Cᴼ (per person)", CO, "#0d9488", b.CO),
-                     ("Optimizers: consumption (1−λ)·Cᴼ (group total)", o_e * CO, "#2563eb", o_b * b.CO),
-                     ("Optimizers: hours Nᴼ (% of time, per person)", NO, "#f59e0b", b.NO * 100),
-                     ("Optimizers: hours (1−λ)·Nᴼ (% of time, group total)", o_e * NO, "#dc2626",
+        opt_specs = [(L("Optimizers: consumption Cᴼ (per person)", "최적화 가계: 소비 Cᴼ (1인당)"),
+                      CO, "#0d9488", b.CO),
+                     (L("Optimizers: consumption (1−λ)·Cᴼ (group total)", "최적화 가계: 소비 (1−λ)·Cᴼ (집단 합계)"),
+                      o_e * CO, "#2563eb", o_b * b.CO),
+                     (L("Optimizers: hours Nᴼ (% of time, per person)",
+                        "최적화 가계: 노동시간 Nᴼ (시간 대비 %, 1인당)"), NO, "#f59e0b", b.NO * 100),
+                     (L("Optimizers: hours (1−λ)·Nᴼ (% of time, group total)",
+                        "최적화 가계: 노동시간 (1−λ)·Nᴼ (시간 대비 %, 집단 합계)"), o_e * NO, "#dc2626",
                       o_b * b.NO * 100)]
-        htm_specs = [("Hand-to-mouth: consumption Cᴴ (per person)", CH, "#db2777", b.CH),
-                     ("Hand-to-mouth: consumption λ·Cᴴ (group total)", h_e * CH, "#2563eb", h_b * b.CH)]
+        htm_specs = [(L("Hand-to-mouth: consumption Cᴴ (per person)", "유동성 제약 가계: 소비 Cᴴ (1인당)"),
+                      CH, "#db2777", b.CH),
+                     (L("Hand-to-mouth: consumption λ·Cᴴ (group total)", "유동성 제약 가계: 소비 λ·Cᴴ (집단 합계)"),
+                      h_e * CH, "#2563eb", h_b * b.CH)]
         if nh_works:
-            htm_specs += [("Hand-to-mouth: hours Nᴴ (% of time, per person)", NH, "#f59e0b", b.NH * 100),
-                          ("Hand-to-mouth: hours λ·Nᴴ (% of time, group total)", h_e * NH, "#dc2626",
+            htm_specs += [(L("Hand-to-mouth: hours Nᴴ (% of time, per person)",
+                             "유동성 제약 가계: 노동시간 Nᴴ (시간 대비 %, 1인당)"), NH, "#f59e0b", b.NH * 100),
+                          (L("Hand-to-mouth: hours λ·Nᴴ (% of time, group total)",
+                             "유동성 제약 가계: 노동시간 λ·Nᴴ (시간 대비 %, 집단 합계)"), h_e * NH, "#dc2626",
                            h_b * b.NH * 100)]
-        s1b_tabs["Optimizers vs Hand-to-mouth"] = (
+        s1b_tabs[L("Optimizers vs Hand-to-mouth", "최적화 가계 대 유동성 제약 가계")] = (
             [spec for pair in zip(opt_specs, htm_specs) for spec in pair] + opt_specs[len(htm_specs):],
-            "Optimizers (share 1−λ) on the left, hand-to-mouth households (share λ) on the right. "
+            L("Optimizers (share 1−λ) on the left, hand-to-mouth households (share λ) on the right. ",
+              "왼쪽은 최적화 가계(비중 1−λ), 오른쪽은 유동성 제약 가계(비중 λ)입니다. ")
             + group_note
-            + ("" if nh_works else " Hand-to-mouth households do not work in at least one "
-               "scenario, so the path of their hours is not computed and is left out."))
+            + ("" if nh_works else L(" Hand-to-mouth households do not work in at least one "
+                                     "scenario, so the path of their hours is not computed and is left out.",
+                                     " 적어도 한 시나리오에서 유동성 제약 가계가 일하지 않으므로, 이들의 "
+                                     "노동시간 경로는 계산하지 않고 생략합니다.")))
 
-    years_to_show = st.slider("Years to display", 5, 100, 50, 5, key=wkey("years_to_show_cumulative"))
+    years_to_show = st.slider(L("Years to display", "표시할 연수"), 5, 100, dflt("years_to_show_cumulative", 50),
+                              5, key=wkey("years_to_show_cumulative"))
     yrs = cp.years[:years_to_show]
     if show_types:
         def gini(out, lam):
@@ -1203,56 +1547,85 @@ if not benchmark_error and cumulative_path is not None:
             return out["labor_O"] + out["capital_O"], out["labor_H"]
 
         (m_O, m_H), (mb_O, mb_H) = market(perf), market(perf_bench)
-        s1b_tabs["Household's Income"] = (
+        s1b_tabs[L("Household's Income", "가계소득")] = (
             [(name, perf[k], color, perf_bench[k][0]) for name, k, color in (
-                ("Labor income, average wN", "labor", "#2563eb"),
-                ("Labor income per optimizer wNᴼ", "labor_O", "#0d9488"),
-                ("Labor income per hand-to-mouth household wNᴴ", "labor_H", "#db2777"),
-                ("Capital income per optimizer RKᴼ", "capital_O", "#7c3aed"))]
-            + [("Market income per optimizer wNᴼ + RKᴼ (per person)", m_O, "#0d9488", mb_O[0]),
-               ("Market income of optimizers (1−λ)·(wNᴼ + RKᴼ) (group total)", (1 - e.lam) * m_O,
+                (L("Labor income, average wN", "평균 노동소득 wN"), "labor", "#2563eb"),
+                (L("Labor income per optimizer wNᴼ", "최적화 가계 1인당 노동소득 wNᴼ"), "labor_O", "#0d9488"),
+                (L("Labor income per hand-to-mouth household wNᴴ", "유동성 제약 가계 1인당 노동소득 wNᴴ"),
+                 "labor_H", "#db2777"),
+                (L("Capital income per optimizer RKᴼ", "최적화 가계 1인당 자본소득 RKᴼ"), "capital_O", "#7c3aed"))]
+            + [(L("Market income per optimizer wNᴼ + RKᴼ (per person)", "최적화 가계의 시장소득 wNᴼ + RKᴼ (1인당)"),
+                m_O, "#0d9488", mb_O[0]),
+               (L("Market income of optimizers (1−λ)·(wNᴼ + RKᴼ) (group total)",
+                  "최적화 가계의 시장소득 (1−λ)·(wNᴼ + RKᴼ) (집단 합계)"), (1 - e.lam) * m_O,
                 "#0d9488", (1 - b.lam) * mb_O[0]),
-               ("Market income per hand-to-mouth household wNᴴ (per person)", m_H, "#db2777", mb_H[0]),
-               ("Market income of hand-to-mouth households λ·wNᴴ (group total)", e.lam * m_H,
+               (L("Market income per hand-to-mouth household wNᴴ (per person)",
+                  "유동성 제약 가계의 시장소득 wNᴴ (1인당)"), m_H, "#db2777", mb_H[0]),
+               (L("Market income of hand-to-mouth households λ·wNᴴ (group total)",
+                  "유동성 제약 가계의 시장소득 λ·wNᴴ (집단 합계)"), e.lam * m_H,
                 "#db2777", b.lam * mb_H[0])]
             + [(name, perf[k], color, perf_bench[k][0]) for name, k, color in (
-                ("Disposable income per optimizer yᴼ", "income_O", "#0d9488"),
-                ("Disposable income per hand-to-mouth household yᴴ", "income_H", "#db2777"))],
-            "Labor income is the wage times hours; capital income is the rental rate times "
-            "the capital stock. Only optimizers own capital, so all capital income is theirs: "
-            "each optimizer owns Kᴼ = K/(1−λ). **Market income** is labor plus capital income "
-            "before taxes and without cash transfer; the two group totals add up to wN + RK. "
-            "**Disposable income** is what each household "
-            "can spend, the right-hand side of its budget constraint (Appendix A.3-A.4): for "
-            "optimizers, labor income after the labor tax τⁿ plus capital income after the "
-            "capital tax τᵏ; for hand-to-mouth households, their wage income after the labor "
-            "tax τⁿᴴ = h·τⁿ plus cash transfer. Both then pay the consumption tax on what they "
-            "consume out of it. These come "
-            "from the model's exact equations along the path.")
-        s1b_tabs["Inequality"] = (
-            [("Gini coefficient of market income", two_group_gini(e.lam, m_H, m_O), "#f59e0b",
-              two_group_gini(b.lam, mb_H, mb_O)[0]),
-             ("Gini coefficient of disposable income", gini(perf, e.lam), "#dc2626",
+                (L("Disposable income per optimizer yᴼ", "최적화 가계 1인당 가처분소득 yᴼ"), "income_O", "#0d9488"),
+                (L("Disposable income per hand-to-mouth household yᴴ", "유동성 제약 가계 1인당 가처분소득 yᴴ"),
+                 "income_H", "#db2777"))],
+            L("Labor income is the wage times hours; capital income is the rental rate times "
+              "the capital stock. Only optimizers own capital, so all capital income is theirs: "
+              "each optimizer owns Kᴼ = K/(1−λ). **Market income** is labor plus capital income "
+              "before taxes and without cash transfer; the two group totals add up to wN + RK. "
+              "**Disposable income** is what each household "
+              "can spend, the right-hand side of its budget constraint (Appendix A.3-A.4): for "
+              "optimizers, labor income after the labor tax τⁿ plus capital income after the "
+              "capital tax τᵏ; for hand-to-mouth households, their wage income after the labor "
+              "tax τⁿᴴ = h·τⁿ plus cash transfer. Both are net of the lump-sum tax T, the same "
+              "for everyone. Both then pay the consumption tax on what they "
+              "consume out of it. These come "
+              "from the model's exact equations along the path.",
+              "노동소득은 임금 곱하기 노동시간이고, 자본소득은 임대료율 곱하기 자본스톡입니다. "
+              "자본은 최적화 가계만 소유하므로 자본소득은 모두 이들의 몫이며, 최적화 가계 하나는 "
+              "Kᴼ = K/(1−λ)를 소유합니다. **시장소득**은 세전, 현금이전 제외의 노동소득과 자본소득의 "
+              "합이며, 두 집단 합계를 더하면 wN + RK입니다. **가처분소득**은 각 가계가 쓸 수 있는 "
+              "금액, 즉 예산제약식의 우변입니다(부록 A.3~A.4). 최적화 가계는 노동소득세 τⁿ를 뺀 "
+              "노동소득과 자본소득세 τᵏ를 뺀 자본소득의 합, 유동성 제약 가계는 노동소득세 "
+              "τⁿᴴ = h·τⁿ를 뺀 임금소득과 현금이전의 합입니다. 둘 다 모두에게 같은 정액세 T를 뺀 "
+              "값입니다. 두 유형 모두 그중 소비하는 부분에 "
+              "소비세를 냅니다. 이 값들은 경로를 따라 모형의 정확한 방정식에서 구합니다."))
+        s1b_tabs[L("Inequality", "불평등")] = (
+            [(L("Gini coefficient of market income", "시장소득 지니계수"), two_group_gini(e.lam, m_H, m_O),
+              "#f59e0b", two_group_gini(b.lam, mb_H, mb_O)[0]),
+             (L("Gini coefficient of disposable income", "가처분소득 지니계수"), gini(perf, e.lam), "#dc2626",
               gini(perf_bench, b.lam)[0]),
-             ("Disposable income ratio yᴼ/yᴴ (per person)", perf["income_O"] / perf["income_H"],
+             (L("Disposable income ratio yᴼ/yᴴ (per person)", "가처분소득 비율 yᴼ/yᴴ (1인당)"),
+              perf["income_O"] / perf["income_H"],
               "#2563eb", perf_bench["income_O"][0] / perf_bench["income_H"][0]),
-             ("Consumption ratio Cᴼ/Cᴴ (per person)", perf["CO"] / perf["CH"], "#16a34a",
-              perf_bench["CO"][0] / perf_bench["CH"][0]),
-             ("Hours gap Nᴼ − Nᴴ (percentage points of time)", 100 * (perf["NO"] - perf["NH"]),
+             (L("Consumption ratio Cᴼ/Cᴴ (per person)", "소비 비율 Cᴼ/Cᴴ (1인당)"), perf["CO"] / perf["CH"],
+              "#16a34a", perf_bench["CO"][0] / perf_bench["CH"][0]),
+             (L("Hours gap Nᴼ − Nᴴ (percentage points of time)", "노동시간 격차 Nᴼ − Nᴴ (시간 대비 %p)"),
+              100 * (perf["NO"] - perf["NH"]),
               "#6b7280", 100 * (perf_bench["NO"][0] - perf_bench["NH"][0]))],
-            "Two ways to measure inequality between the two household types; higher means "
-            "more inequality. The ratios compare an average optimizer with an average "
-            "hand-to-mouth household (2 means twice as much). The Gini coefficient runs from 0 "
-            "(equal) to 1; with two groups it equals λ(1−λ)·|yᴼ − yᴴ| / (average income), so it "
-            "also depends on the groups' sizes, and it ignores inequality within each group. "
-            "Comparing the Gini of market income (before taxes and cash transfer) with that of "
-            "disposable income shows how much taxes and transfers reduce inequality. "
-            "Optimizers' disposable income includes what they save, so the consumption ratio "
-            "is often a better guide to living standards. Both types face the same wage, so "
-            "the hours gap comes from differences in wealth and taxes: cash transfer makes "
-            "hand-to-mouth households work less, while a lower labor-tax rate (h < 100%) "
-            "makes them work more, and optimizers' capital income makes them work less. A "
-            "positive gap means optimizers work more.")
+            L("Two ways to measure inequality between the two household types; higher means "
+              "more inequality. The ratios compare an average optimizer with an average "
+              "hand-to-mouth household (2 means twice as much). The Gini coefficient runs from 0 "
+              "(equal) to 1; with two groups it equals λ(1−λ)·|yᴼ − yᴴ| / (average income), so it "
+              "also depends on the groups' sizes, and it ignores inequality within each group. "
+              "Comparing the Gini of market income (before taxes and cash transfer) with that of "
+              "disposable income shows how much taxes and transfers reduce inequality. "
+              "Optimizers' disposable income includes what they save, so the consumption ratio "
+              "is often a better guide to living standards. Both types face the same wage, so "
+              "the hours gap comes from differences in wealth and taxes: cash transfer makes "
+              "hand-to-mouth households work less, while a lower labor-tax rate (h < 100%) "
+              "makes them work more, and optimizers' capital income makes them work less. A "
+              "positive gap means optimizers work more.",
+              "두 가계 유형 사이의 불평등을 재는 두 가지 방법이며, 값이 클수록 불평등이 큽니다. "
+              "비율은 평균적인 최적화 가계와 평균적인 유동성 제약 가계를 비교합니다(2는 두 배). "
+              "지니계수는 0(완전 평등)에서 1 사이이며, 두 집단이면 λ(1−λ)·|yᴼ − yᴴ| / (평균 소득)과 "
+              "같으므로 집단의 크기에도 달려 있고, 집단 내 불평등은 무시합니다. 시장소득(세금과 "
+              "현금이전 이전)의 지니계수와 가처분소득의 지니계수를 비교하면 세금과 이전이 불평등을 "
+              "얼마나 줄이는지 알 수 있습니다. 최적화 가계의 가처분소득에는 저축하는 부분도 "
+              "포함되므로, 생활수준을 보는 데는 소비 비율이 더 나은 경우가 많습니다. 두 유형은 같은 "
+              "임금에 직면하므로 노동시간 격차는 재산과 세금의 차이에서 나옵니다. 현금이전은 유동성 "
+              "제약 가계를 덜 일하게 하고, 낮은 노동소득세율(h < 100%)은 더 일하게 하며, 최적화 "
+              "가계의 자본소득은 이들을 덜 일하게 합니다. 격차가 양수이면 최적화 가계가 더 많이 "
+              "일합니다."))
         beta_w = 1.0 / (1.0 + r_v)
         yearly = period_welfare_gains(perf_bench, perf, theta_L_bench, phi_v)
         gains_acc = welfare_gains(perf_bench, perf, beta_w, theta_L_bench, phi_v)
@@ -1266,30 +1639,42 @@ if not benchmark_error and cumulative_path is not None:
                                                 phi_v)[:WELFARE_LAST_YEAR]) / np.cumsum(disc)
              for i in ("O", "H")},
             perf["lam"], theta_L_bench, phi_v)
-        welfare_types = (("per optimizer", "O", "#0d9488"), ("per hand-to-mouth household", "H", "#db2777"),
-                         ("per person, average", "all", "#2563eb"))
-        s1b_tabs["Welfare"] = (
+        welfare_types = ((L("per optimizer", "최적화 가계 1인당"), "O", "#0d9488"),
+                         (L("per hand-to-mouth household", "유동성 제약 가계 1인당"), "H", "#db2777"),
+                         (L("per person, average", "1인당 평균"), "all", "#2563eb"))
+        s1b_tabs[L("Welfare", "후생")] = (
             [spec for label, k, color in welfare_types for spec in (
-                (f"{label.capitalize()}: each year (A = 100)", 100.0 + yearly[k], color, 100.0),
-                (f"{label.capitalize()}: accumulated (A = 100)",
+                (f"{label[:1].upper() + label[1:]}: " + L("each year (A = 100)", "매년 (A = 100)"),
+                 100.0 + yearly[k], color, 100.0),
+                (f"{label[:1].upper() + label[1:]}: " + L("accumulated (A = 100)", "누적 (A = 100)"),
                  100.0 + np.append(acc[k], gains_acc[k]), color, 100.0))],
-            "Welfare as an index with the benchmark = 100, as in S1's table: 100 plus the % "
-            "rise in the benchmark's consumption that would make a household exactly as happy, "
-            "counting own consumption, in-kind transfer and leisure through utility "
-            "ln(C + φGᶜ) + θ_L·ln(1 − N). **Each year** (left) values that year alone; its "
-            "dashed line is the **new equilibrium** (S1's new-equilibrium value). **Accumulated** (right) values years 0 to the year on the axis "
-            "together, discounted with β = 1/(1+r): the same gain every year that would add up "
-            "to the same utility. Its dashed line is the whole move, years of adjustment "
-            "included (S1's accumulated value): "
-            + ", ".join(f"{100 + gains_acc[k]:.2f} {label}" for label, k, _ in welfare_types)
-            + ". Both the benchmark and the policy are valued with the current φ (item D).")
+            L("Welfare as an index with the benchmark = 100, as in S1's table: 100 plus the % "
+              "rise in the benchmark's consumption that would make a household exactly as happy, "
+              "counting own consumption, in-kind transfer and leisure through utility "
+              "ln(C + φGᶜ) + θ_L·ln(1 − N). **Each year** (left) values that year alone; its "
+              "dashed line is the **new equilibrium** (S1's new-equilibrium value). **Accumulated** (right) values years 0 to the year on the axis "
+              "together, discounted with β = 1/(1+r): the same gain every year that would add up "
+              "to the same utility. Its dashed line is the whole move, years of adjustment "
+              "included (S1's accumulated value): ",
+              "S1의 표와 마찬가지로 기준 경제 = 100인 후생지수입니다. 100에, 가계가 똑같이 행복해지려면 "
+              "기준 경제의 소비가 몇 % 늘어나야 하는지를 더한 값이며, 효용 ln(C + φGᶜ) + θ_L·ln(1 − N)을 "
+              "통해 자신의 소비, 현물이전, 여가를 모두 셉니다. **매년**(왼쪽)은 그해만 평가하며, 파선은 "
+              "**새 균형**(S1의 새 균형 값)입니다. **누적**(오른쪽)은 0년 차부터 가로축의 연도까지를 "
+              "β = 1/(1+r)로 할인하여 함께 평가합니다. 즉 같은 효용이 되도록 매년 똑같이 주어지는 "
+              "이득입니다. 파선은 조정 기간을 포함한 이동 전체(S1의 누적 값)입니다: ")
+            + ", ".join(f"{label} {100 + gains_acc[k]:.2f}" if KO else f"{100 + gains_acc[k]:.2f} {label}"
+                        for label, k, _ in welfare_types)
+            + L(". Both the benchmark and the policy are valued with the current φ (item D).",
+                ". 기준 경제와 정책 모두 현재의 φ(항목 D)로 평가합니다."))
     for tab, (tab_name, (series, caption)) in zip(st.tabs(list(s1b_tabs)), s1b_tabs.items()):
         with tab:
             st.plotly_chart(level_panels(series, yrs), use_container_width=True, key=f"s1b_{tab_name}")
             st.caption(caption)
     if not show_types:
-        st.caption("The household-type, Household's Income, Inequality and Welfare tabs appear only when both the "
-                   "benchmark and the current settings have hand-to-mouth households (λ>0 in item E).")
+        st.caption(L("The household-type, Household's Income, Inequality and Welfare tabs appear only when both the "
+                     "benchmark and the current settings have hand-to-mouth households (λ>0 in item E).",
+                     "가계 유형, 가계소득, 불평등, 후생 탭은 기준 경제와 현재 설정 모두에 유동성 제약 가계가 "
+                     "있을 때(항목 E에서 λ>0)만 나타납니다."))
 
 # --------------------------------------------------------------------------
 # S3. Multiplier effect of government spending in (A) the benchmark and (B) the
@@ -1297,35 +1682,51 @@ if not benchmark_error and cumulative_path is not None:
 # (B) reuses ss_old/ss_new/path from the ΔG/Y experiment above.
 # --------------------------------------------------------------------------
 
-st.subheader("S3. Multiplier Effect of Government Spending")
-change_word = "raising" if dG_pct > 0 else "cutting"
-duration_text = "permanently" if permanent else f"for {duration_years} year(s) (item C2)"
-st.write(f"Simulates **{change_word} G/Y by {abs(dG_pct):.1f} percentage points (item C1), "
-         f"{duration_text}**, split {dX_pct[0]:+.2f}, {dX_pct[1]:+.2f} and {dX_pct[2]:+.2f} "
-         "percentage points across public investment, in-kind transfer and cash transfer "
-         "(item C3), in both of S1's economies, holding everything else fixed: in "
-         f"**(A) the benchmark** G/Y goes from {BENCH_s_G_pct:.1f}% to "
-         f"{BENCH_s_G_pct + dG_pct:.1f}%, and in **(B) the current settings** from "
-         f"{s_G_new_pct:.1f}% to {s_G_new_pct + dG_pct:.1f}%. For each of S1's variables X, "
-         r"the table gives the **multiplier** $\Delta X/\Delta G$, the change in X per dollar "
-         "of the change in government spending, in each economy and the difference: "
-         "**long-run** (the new steady state vs the starting one) and **on impact** (year 0, "
-         "when the change starts and capital has not moved yet). The difference shows how the "
-         "sidebar's settings change the effect of spending. For a cut, ΔG is negative, so a "
-         "positive multiplier means X falls with the cut. A small change (about 1 point) "
-         "measures the effect of a marginal dollar at each economy's current size of "
-         "government; a larger one gives the average effect over the whole change. Variables "
-         "keep S1's numbers and units, so rates, hours and other percentages change in "
-         "percentage points per unit of G.")
+st.subheader(L("S3. Multiplier Effect of Government Spending", "S3. 정부지출의 승수효과"))
+change_word = L("raising", "인상") if dG_pct > 0 else L("cutting", "삭감")
+duration_text = (L("permanently", "영구적으로") if permanent
+                 else L(f"for {duration_years} year(s) (item C2)", f"{duration_years}년 동안(항목 C2)"))
+st.write(L(f"Simulates **{change_word} G/Y by {abs(dG_pct):.1f} percentage points (item C1), "
+           f"{duration_text}**, split {dX_pct[0]:+.2f}, {dX_pct[1]:+.2f} and {dX_pct[2]:+.2f} "
+           "percentage points across public investment, in-kind transfer and cash transfer "
+           "(item C3), in both of S1's economies, holding everything else fixed: in "
+           f"**(A) the benchmark** G/Y goes from {BENCH_s_G_pct:.1f}% to "
+           f"{BENCH_s_G_pct + dG_pct:.1f}%, and in **(B) the current settings** from "
+           f"{s_G_new_pct:.1f}% to {s_G_new_pct + dG_pct:.1f}%. For each of S1's variables X, "
+           r"the table gives the **multiplier** $\Delta X/\Delta G$, the change in X per dollar "
+           "of the change in government spending, in each economy and the difference: "
+           "**long-run** (the new steady state vs the starting one) and **on impact** (year 0, "
+           "when the change starts and capital has not moved yet). The difference shows how the "
+           "sidebar's settings change the effect of spending. For a cut, ΔG is negative, so a "
+           "positive multiplier means X falls with the cut. A small change (about 1 point) "
+           "measures the effect of a marginal dollar at each economy's current size of "
+           "government; a larger one gives the average effect over the whole change. Variables "
+           "keep S1's numbers and units, so rates, hours and other percentages change in "
+           "percentage points per unit of G.",
+           f"S1의 두 경제 모두에서 다른 모든 것을 고정한 채 **G/Y를 {abs(dG_pct):.1f}%포인트(항목 C1) "
+           f"{duration_text} {change_word}**하는 경우를 시뮬레이션합니다. 변화는 공공투자, 현물이전, "
+           f"현금이전에 각각 {dX_pct[0]:+.2f}, {dX_pct[1]:+.2f}, {dX_pct[2]:+.2f}%포인트로 나뉩니다"
+           f"(항목 C3). **(A) 기준 경제**에서 G/Y는 {BENCH_s_G_pct:.1f}%에서 "
+           f"{BENCH_s_G_pct + dG_pct:.1f}%로, **(B) 현재 설정**에서는 {s_G_new_pct:.1f}%에서 "
+           f"{s_G_new_pct + dG_pct:.1f}%로 바뀝니다. 표는 S1의 각 변수 X에 대해 **승수** "
+           r"$\Delta X/\Delta G$, 즉 정부지출 변화 1원당 X의 변화를 각 경제와 그 차이로 보여 줍니다. "
+           "**장기**(새 정상상태 대 출발 정상상태)와 **충격**(변화가 시작되어 자본이 아직 움직이지 "
+           "않은 0년 차)입니다. 차이는 제어판의 설정이 지출의 효과를 어떻게 바꾸는지 보여 줍니다. "
+           "삭감이면 ΔG가 음수이므로, 양의 승수는 삭감과 함께 X가 줄어든다는 뜻입니다. 작은 "
+           "변화(약 1%포인트)는 각 경제의 현재 정부 규모에서 한계적인 1원의 효과를, 큰 변화는 변화 "
+           "전체에 걸친 평균적인 효과를 잽니다. 변수는 S1의 수치와 단위를 그대로 쓰므로, 비율, "
+           "노동시간 등 백분율 변수는 G 한 단위당 %포인트로 변합니다."))
 if dG_pct == 0:
-    st.info("Item C1 is 0, so G/Y does not change and there is nothing to divide by, so no "
-            "multipliers are shown. Set C1 above or below 0 (and click ▶ Run) to compute them.")
+    st.info(L("Item C1 is 0, so G/Y does not change and there is nothing to divide by, so no "
+              "multipliers are shown. Set C1 above or below 0 (and click ▶ Run) to compute them.",
+              "항목 C1이 0이므로 G/Y가 변하지 않아 나눌 값이 없으며, 승수를 표시하지 않습니다. "
+              "승수를 계산하려면 C1을 0보다 크거나 작게 설정하고 ▶ 실행을 누르세요."))
 
 
 def spending_experiment(r, A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam, htm):
-    f_new = changed_composition(s_G, f_IG, f_GC, f_GT)
     """S3's ΔG/Y experiment in one economy: G/Y from s_G changed by item C1. Returns
     (ss_old, ss_new, path); path is None when the saddle path cannot be solved."""
+    f_new = changed_composition(s_G, f_IG, f_GC, f_GT)
     kw = dict(r=r, A=A, theta_G=theta_G, f_IG=f_IG, f_GT=f_GT, f_GC=f_GC, phi=phi, lam=lam,
               htm_share=htm)
     try:
@@ -1387,7 +1788,8 @@ try:
                                 BENCH_htm)
 except Exception as exc:  # noqa: BLE001 -- the benchmark's own steady state is infeasible
     exp_A = None
-    st.error("Could not compute the benchmark's multipliers: " + explain_failure(str(exc)))
+    st.error(L("Could not compute the benchmark's multipliers: ", "기준 경제의 승수를 계산할 수 없습니다: ")
+             + explain_failure(str(exc)))
 rows_s3, lr_B, imp_B = multipliers(ss_old, ss_new, path, show_types_s3)
 if exp_A is not None:
     _, lr_A, imp_A = multipliers(*exp_A, show_types_s3)
@@ -1395,25 +1797,35 @@ else:
     lr_A = imp_A = [float("nan")] * len(rows_s3)
 missing = [name for name, pth in (("(A)", exp_A[2] if exp_A else None), ("(B)", path)) if pth is None]
 if missing:
-    st.info(f"Impact multipliers are unavailable for {' and '.join(missing)} at these settings "
-            "(the transition path cannot be computed there; see the explanation at the top "
-            "of the page) -- only long-run multipliers are shown there.")
+    st.info(L(f"Impact multipliers are unavailable for {' and '.join(missing)} at these settings "
+              "(the transition path cannot be computed there; see the explanation at the top "
+              "of the page) -- only long-run multipliers are shown there.",
+              f"이 설정에서는 {', '.join(missing)}의 충격 승수를 구할 수 없습니다(이행경로를 계산할 수 "
+              "없기 때문이며, 페이지 맨 위의 설명을 보세요). 장기 승수만 표시합니다."))
 
 # Long-run and year-0 (impact) multipliers in (A) and (B), and their differences.
+COL_A_LR, COL_B_LR, COL_D_LR = (L("(A)'s LR", "(A) 장기"), L("(B)'s LR", "(B) 장기"),
+                                L("(B)-(A) in LR ME", "장기 승수 차이 (B)-(A)"))
+COL_A_0, COL_B_0, COL_D_0 = (L("(A)'s Year0", "(A) 0년 차"), L("(B)'s Year0", "(B) 0년 차"),
+                             L("(B)-(A) in Year0 ME", "0년 차 승수 차이 (B)-(A)"))
 mult_cols = {
-    "(A)'s LR": lr_A, "(B)'s LR": lr_B, "(B)-(A) in LR ME": [d - c for c, d in zip(lr_A, lr_B)],
-    "(A)'s Year0": imp_A, "(B)'s Year0": imp_B, "(B)-(A) in Year0 ME": [f - e for e, f in zip(imp_A, imp_B)],
+    COL_A_LR: lr_A, COL_B_LR: lr_B, COL_D_LR: [d - c for c, d in zip(lr_A, lr_B)],
+    COL_A_0: imp_A, COL_B_0: imp_B, COL_D_0: [f - e for e, f in zip(imp_A, imp_B)],
 }
-mult_table = pd.DataFrame({"Category": [cat for cat, _, _ in rows_s3], "Variable": numbered(rows_s3),
+VAR = L("Variable", "변수")
+mult_table = pd.DataFrame({L("Category", "구분"): [cat for cat, _, _ in rows_s3], VAR: numbered(rows_s3),
                            **mult_cols})
 
 if dG_pct != 0:
-    st.markdown(
+    st.markdown(L(
         "Columns: **(A)'s LR** long-run multiplier in (A) the benchmark · **(B)'s LR** "
         "long-run multiplier in (B) the current settings · **(B)-(A) in LR ME** their "
         "difference · **(A)'s Year0** impact (year-0) multiplier in (A) · **(B)'s Year0** "
         "impact multiplier in (B) · **(B)-(A) in Year0 ME** their difference. Every "
-        "multiplier (ME, multiplier effect) is ΔX/ΔG.")
+        "multiplier (ME, multiplier effect) is ΔX/ΔG.",
+        "열: **(A) 장기** (A) 기준 경제의 장기 승수 · **(B) 장기** (B) 현재 설정의 장기 승수 · "
+        "**장기 승수 차이 (B)-(A)** 그 차이 · **(A) 0년 차** (A)의 충격(0년 차) 승수 · **(B) 0년 차** "
+        "(B)의 충격 승수 · **0년 차 승수 차이 (B)-(A)** 그 차이. 모든 승수는 ΔX/ΔG입니다."))
     st.dataframe(
         mult_table,
         hide_index=True,
@@ -1421,36 +1833,40 @@ if dG_pct != 0:
         column_config={col: st.column_config.NumberColumn(format="%+.4f") for col in mult_cols},
     )
 if not permanent:
-    st.info(
+    st.info(L(
         "**The change is temporary (item C2).** The long-run columns compare two "
         "steady states, so they show what a *permanent* change would do. With a temporary "
         f"change G/Y returns after {duration_years} year(s) and each economy ends back "
         "where it started, so its actual long-run change is zero. Only the impact columns "
-        "reflect C2."
-    )
+        "reflect C2.",
+        "**변화는 일시적입니다(항목 C2).** 장기 열은 두 정상상태를 비교하므로 *영구적인* 변화의 "
+        f"효과를 보여 줍니다. 일시적 변화이면 G/Y가 {duration_years}년 뒤 돌아가고 각 경제는 출발점으로 "
+        "되돌아가므로, 실제 장기 변화는 0입니다. 충격 열만 C2를 반영합니다."))
 if dG_pct != 0:
-    st.write(f"**Output multiplier ΔY/ΔG:** long-run {lr_A[0]:+.2f} in (A) and {lr_B[0]:+.2f} in "
-             f"(B); on impact {imp_A[0]:+.2f} in (A) and {imp_B[0]:+.2f} in (B).")
+    st.write(L(f"**Output multiplier ΔY/ΔG:** long-run {lr_A[0]:+.2f} in (A) and {lr_B[0]:+.2f} in "
+               f"(B); on impact {imp_A[0]:+.2f} in (A) and {imp_B[0]:+.2f} in (B).",
+               f"**산출량 승수 ΔY/ΔG:** 장기 (A) {lr_A[0]:+.2f}, (B) {lr_B[0]:+.2f}; "
+               f"충격 (A) {imp_A[0]:+.2f}, (B) {imp_B[0]:+.2f}."))
 
 # One group of bars for every row of the table above, in the same order. Rows in %
 # (percentage points per unit of G) get their own chart, since on one axis their
 # much larger numbers would flatten the other bars.
-is_pp = mult_table["Variable"].str.contains("%")
+is_pp = mult_table[VAR].str.contains("%")
 for rows, title, height in () if dG_pct == 0 else (
-        (mult_table[~is_pp], "Multipliers ΔX/ΔG: change in each variable per dollar of change in government spending", 560),
-        (mult_table[is_pp], "Rates and hours: percentage-point change per dollar of change in government spending", 480)):
+        (mult_table[~is_pp], L("Multipliers ΔX/ΔG: change in each variable per dollar of change in government spending",
+                               "승수 ΔX/ΔG: 정부지출 변화 1원당 각 변수의 변화"), 560),
+        (mult_table[is_pp], L("Rates and hours: percentage-point change per dollar of change in government spending",
+                              "비율과 노동시간: 정부지출 변화 1원당 %포인트 변화"), 480)):
     fig_mult = go.Figure()
-    for name, col, color in (("(A)'s LR", "(A)'s LR", "#93c5fd"),
-                             ("(B)'s LR", "(B)'s LR", "#2563eb"),
-                             ("(A)'s Year0", "(A)'s Year0", "#fcd34d"),
-                             ("(B)'s Year0", "(B)'s Year0", "#d97706")):
-        fig_mult.add_trace(go.Bar(name=name, x=rows["Variable"].str.strip(), y=rows[col], marker_color=color))
+    for col, color in ((COL_A_LR, "#93c5fd"), (COL_B_LR, "#2563eb"),
+                       (COL_A_0, "#fcd34d"), (COL_B_0, "#d97706")):
+        fig_mult.add_trace(go.Bar(name=col, x=rows[VAR].str.strip(), y=rows[col], marker_color=color))
     fig_mult.add_hline(y=0, line_dash="dot", line_color="gray")
     fig_mult.update_layout(barmode="group", title=title,
                             yaxis_title="ΔX / ΔG", height=height, margin=dict(t=50, b=20))
     st.plotly_chart(fig_mult, use_container_width=True)
 
-st.caption(
+st.caption(L(
     "A multiplier above +1.00 for Output means a marginal dollar of government "
     "spending raises long-run output by more than a dollar. This can happen when "
     "public investment directly raises productivity (θ_G>0) and labor supply rises from "
@@ -1463,16 +1879,77 @@ st.caption(
     "add up to the aggregate rows, e.g. (1−λ)·ΔCᴼ + λ·ΔCᴴ = ΔC. Inequality and welfare, "
     "which have no natural per-dollar reading, are left out. For a cut in spending, "
     "read the same numbers the other way: a multiplier of +0.80 means each dollar cut "
-    "lowers X by 0.80."
-)
+    "lowers X by 0.80.",
+    "산출량 승수가 +1.00보다 크면 한계적인 정부지출 1원이 장기 산출량을 1원보다 많이 늘린다는 "
+    "뜻입니다. 이는 공공투자가 생산성을 직접 높이고(θ_G>0) 세금 인상의 음의 부의 효과로 "
+    "노동공급이 늘 때 나타날 수 있습니다. 0보다 작으면, 지출을 조달하는 높은 자본소득세율, "
+    "노동소득세율, 소비세율이 지출의 직접적인 자원 비용보다 더 크게 근로 의욕과 자본 형성을 "
+    "위축시킨다는 뜻입니다. 자본은 충격 시점에 고정되어 있으므로 충격 승수가 0이지만, 투자의 충격 "
+    "승수는 클 수 있습니다. 자본이 새 정상상태를 향해 움직이기 시작하고(가속도 원리), 장기에는 "
+    "투자가 새 자본스톡을 유지하기만 하면 되기 때문입니다. 두 가계 유형의 집단 합계를 더하면 "
+    "총량 행이 됩니다(예: (1−λ)·ΔCᴼ + λ·ΔCᴴ = ΔC). 불평등과 후생은 1원당으로 읽을 자연스러운 "
+    "방법이 없어 제외합니다. 지출 삭감이면 같은 수치를 반대로 읽으세요. 승수 +0.80은 삭감 1원마다 "
+    "X가 0.80 줄어든다는 뜻입니다."))
 
 # --------------------------------------------------------------------------
 # Footer / methodology note
 # --------------------------------------------------------------------------
 
 st.divider()
-with st.expander("ℹ️ Methodology notes"):
-    st.markdown(
+METHOD_KO = """
+- **정상상태/균형**은 정확하게(닫힌 형태로) 풉니다. θ_G>0이면 공공자본 Kᴳ=Iᴳ/δ가 Y에 의존하므로
+  작은 고정점 반복을 더하며, 수치적 근 찾기가 실패할 일은 없습니다.
+- **이행 동학**은 정상상태 주위의 표준적인 로그 선형화를 축약형 이행행렬의 고유값 분해로 푼
+  것입니다(King-Plosser-Rebelo / Blanchard-Kahn 방법). 공공자본의 운동법칙은 민간자본/소비의
+  안장경로와 분리되므로(외생적인 지출 경로를 그대로 따름) 3변수로 일반화한 고유값 분해가 필요하지
+  않습니다.
+- **세수 구성(항목 B)**: 네 가지 세금이 함께 매년 총정부지출 G와 같은 세수를 거두며, 각 세금은
+  그중 고정된 비중을 맡습니다(기본 기준 경제: 노동소득세 30%, 자본소득세 30%, 소비세 40%, 정액세 0%). 이를
+  위해 세율이 해마다 조정됩니다. 임대소득 R·K에 대한 자본소득세 τᵏ는 저축(오일러) 한계에 (1-τᵏ)의
+  조세비용을 부과합니다. 노동소득세는 최적화 가계의 노동-여가 한계에 (1-τⁿ), 유동성 제약 가계에는
+  (1-h·τⁿ)의 조세비용을 부과합니다. 이들의 세율은 항상 최적화 가계 세율의 h배이므로(항목 B, 기본값
+  50%), h < 100%는 단순한 누진 구조입니다. 소비세는 노동-여가 한계에만 1/(1+τᶜ)의 조세비용을
+  부과합니다. 한 시간 노동으로 살 수 있는 것을 줄이지만, 시간에 따라 일정한 세율은 저축을 왜곡하지
+  않습니다. 정액세 T는 모든 가계가 1인당 같은 금액을 내므로 어떤 한계에도 조세비용을 부과하지
+  않고, 노동 외 소득만 줄입니다. 조세비용은 순세수가 아니라 *한계*에 작용하므로 세수 구성만 바꾸어도
+  정상상태 전체가 달라집니다.
+- **지출 구성(항목 A2)**: 총정부지출 G/Y는 공공투자 Iᴳ(Kᴳ로 축적되며 θ_G>0이면 생산성을 높임.
+  Kᴳ는 기준 경제 공공자본의 약 절반인 고정된 기준량 K̄ᴳ에 대한 비율 (Kᴳ/K̄ᴳ)^θG로 생산에 들어가므로
+  θ_G가 높을수록 산출량이 늘고, θ_G>0이면 Iᴳ의 비중이 양수여야 함), 현물이전 Gᶜ(정부소비이며 가계는
+  C+φ·Gᶜ를 통해 평가), 현금이전 Gᵀ(가계에 지급되는 이전)로 나뉩니다. 세 비중은 백분율로 입력하며,
+  합이 100%가 아니면 비례적으로 조정됩니다. Iᴳ와 Gᶜ는 산출량을 사용하고(Y=C+I+Iᴳ+Gᶜ), Gᵀ는
+  소득을 가계로 옮길 뿐입니다. φ=0이면 Gᶜ는 순수한 낭비이고, φ=1이면 민간소비를 일대일로
+  구축합니다.
+- **가계 유형(항목 E)**: 가계의 λ 비중은 유동성 제약 근로 가계(자본 없음, 저축 없음, h·τⁿ의
+  노동소득세, 현금이전 Gᵀ 전부)이고, 나머지는 최적화 가계(자본 소유, 자본소득세와 τⁿ의 노동소득세
+  납부, 현금이전 없음)입니다. 모두 소비세와 정액세를 냅니다. 두 유형 모두 Gᶜ의 혜택을 받습니다. 이행경로는
+  정상상태 주위에서 *수치적으로* 선형화합니다. 부록 A.3~A.4를 보세요.
+- **S1(기존 균형과 새 균형의 비교)**은 기준 시나리오(기본값은 앱의 기준 경제이며 "⚙ 기준 경제"로
+  바꿀 수 있음: 세수 구성 노동소득세 30%, 자본소득세 30%, 소비세 40%, 정액세 0%; θ_G=0.10, r=6.5%, G/Y=20%를
+  공공투자, 현물이전, 현금이전에 20/50/30으로 나눔, φ=0.50, λ=0.3, h=50%; θ_N=0.58, δ=10%, 목표
+  노동시간 20%)와 제어판의 *현재* 설정(G/Y = A1 + C1, 항목 C2가 변화를 일시적으로 만들면 장기에는
+  A1로 복귀)을 비교합니다. 따라서 모든 설정(세수 구성, 지출 구성, φ, θ_G, G/Y, 가계 유형)이 차이로
+  나타납니다. 자본소득세, 노동소득세, 소비세의 조세비용은 순세수와 무관하게 가계의 한계를 왜곡하므로
+  세수 구성만 바꾸어도 마찬가지입니다.
+- **S2(기존 균형에서 새 균형으로의 이행)**는 경제가 기준 경제의 자본스톡에서 출발하고 현재의
+  체제가 영구적으로 도입된다고 가정합니다.
+- **소득, 불평등, 후생**은 S1에서 두 정상상태에 대해, S2의 가계소득, 불평등, 후생 탭에서 해마다
+  나타납니다. 가계 유형별 노동소득, 자본소득, 시장소득, 가처분소득; 소득 비율과 소비 비율,
+  노동시간 격차, 시장소득과 가처분소득의 두 집단 지니계수; 그리고 새 균형과 기존 균형에서 새
+  균형으로의 이동에 걸쳐 누적된 값으로 나눈 후생지수(기준 경제 = 100, S2에서는 매년 값과 연도별
+  누적 값)입니다. 경로를 따라 이 값들은 경로의 자본과 최적화 가계의 소비에서 각 연도의 정태
+  방정식을 정확히 풀어 구합니다. 후생은 두 시나리오 모두 현재의 φ를 사용하고 β = 1/(1+r)로
+  할인합니다. 누적 값은 0년 차부터 100년 차까지를 합산하고, 그 뒤의 모든 해는 마지막 해의 값으로
+  셉니다.
+- **S3(정부지출의 승수효과)**은 (A) 기준 경제와 (B) G/Y = A1인 현재 설정에서 다른 설정은 그대로 둔
+  채 G/Y를 항목 C1만큼 바꿉니다(증가 또는 삭감, 항목 C2에 따라 영구 또는 일시). 불평등과 후생을 뺀
+  S1의 각 변수 X에 대해 승수 ΔX/ΔG, 즉 정부지출 변화 1원당 X의 변화를 장기(두 정상상태 비교)와
+  충격(정태 방정식을 정확히 푼 이행경로의 0년 차)으로 보고합니다: (A) 장기와 0년 차, (B) 장기와
+  0년 차, 그리고 장기 승수 차이 (B)-(A)와 0년 차 승수 차이 (B)-(A).
+"""
+
+with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
+    st.markdown(METHOD_KO if KO else
         """
 - **Steady state / equilibrium** is solved exactly (closed form, plus a small
   fixed-point iteration when θ_G>0 since public capital Kᴳ=Iᴳ/δ depends on Y) -- no
@@ -1483,16 +1960,18 @@ with st.expander("ℹ️ Methodology notes"):
   decouples from the private-capital/consumption saddle path (it follows the exogenous
   spending path directly) so no 3-variable generalization of the eigen-decomposition is
   needed.
-- **Tax mix (item B)**: three taxes together raise revenue equal to total government
+- **Tax mix (item B)**: four taxes together raise revenue equal to total government
   spending G every year, each a fixed share of it (the default benchmark: 30% labor
-  tax, 30% capital tax, 40% consumption tax); their rates adjust year by year so that they
+  tax, 30% capital tax, 40% consumption tax, 0% lump-sum tax); their rates adjust year by year so that they
   do. The capital tax τᵏ on rental income R·K puts a (1-τᵏ) wedge on the saving (Euler)
   margin. The labor tax puts a (1-τⁿ) wedge on optimizers' labor-leisure margin and a
   (1-h·τⁿ) wedge on hand-to-mouth households': their rate is always the share h of the
   optimizers' (item B; 50% by default), so h < 100% is a simple progressive scheme. The
   consumption tax puts a
   1/(1+τᶜ) wedge on the labor-leisure margin only: it lowers what an hour of work
-  buys, while a rate that stays constant over time leaves saving undistorted. Because
+  buys, while a rate that stays constant over time leaves saving undistorted. The
+  lump-sum tax T is the same amount per person for every household, so it puts a wedge
+  on no margin and only lowers non-wage income. Because
   the wedges sit on the *margin*, not on net revenue, changing the tax mix alone
   reshapes the whole steady state.
 - **Composition (item A2)**: total government spending G/Y is split into public
@@ -1508,11 +1987,11 @@ with st.expander("ℹ️ Methodology notes"):
 - **Household types (item E)**: a share λ of households are hand-to-mouth working
   families (no capital, no saving, labor tax at h·τⁿ, all of the cash transfer Gᵀ); the
   rest are optimizers (own the capital, pay the capital tax and the labor tax at τⁿ, no
-  cash transfer). Everyone pays the consumption tax. Both types benefit from Gᶜ.
+  cash transfer). Everyone pays the consumption tax and the lump-sum tax. Both types benefit from Gᶜ.
   Transition paths are linearized *numerically* around the steady state. See Appendix
   A.3-A.4.
 - **S1 (Comparison between Old and New Equilibrium)** compares a benchmark scenario (by default the app's, which "Set benchmark
-  economy" can replace: tax revenue 30% labor tax, 30% capital tax, 40% consumption tax; θ_G=0.10, r=6.5%, G/Y=20% split
+  economy" can replace: tax revenue 30% labor tax, 30% capital tax, 40% consumption tax, 0% lump-sum tax; θ_G=0.10, r=6.5%, G/Y=20% split
   20/50/30 into public investment,
   in-kind transfer and cash transfer, φ=0.50, λ=0.3, h=50%; θ_N=0.58, δ=10% and 20% target
   hours) against whatever the sidebar is *currently*
@@ -1550,19 +2029,20 @@ with st.expander("ℹ️ Methodology notes"):
 # --------------------------------------------------------------------------
 
 st.divider()
+APPENDIX_QUERY = "?view=appendix" + ("&lang=ko" if KO else "")  # the Appendix in the same language
 components.html(
     """
 <button id="open" style="width:100%; padding:14px; font-size:22px; font-weight:600;
   font-family:'Source Sans Pro',sans-serif; color:#fff; background:#1f6feb;
   border:none; border-radius:8px; cursor:pointer;">
-  📖 Appendix: The model, agent by agent &nbsp;↗
+  📖 """ + L("Appendix: The model, agent by agent", "부록: 경제주체별로 본 모형") + """ &nbsp;↗
 </button>
 <script>
 document.getElementById("open").onclick = () => {
-  let url = "?view=appendix";
+  let url = \"""" + APPENDIX_QUERY + """\";
   try {
     const u = new URL(window.parent.location.href);
-    u.search = "?view=appendix"; u.hash = "";
+    u.search = \"""" + APPENDIX_QUERY + """\"; u.hash = "";
     url = u.href;
   } catch (e) {}
   window.open(url, "bk_appendix", "popup,width=900,height=1000");
@@ -1571,8 +2051,10 @@ document.getElementById("open").onclick = () => {
 """,
     height=72,
 )
-st.caption("Opens in a separate window you can place beside this page. If nothing opens, "
-           "allow pop-ups for this site, or use [this link](?view=appendix).")
+st.caption(L("Opens in a separate window you can place beside this page. If nothing opens, "
+             f"allow pop-ups for this site, or use [this link]({APPENDIX_QUERY}).",
+             "이 페이지 옆에 둘 수 있는 별도의 창으로 열립니다. 아무것도 열리지 않으면 이 사이트의 "
+             f"팝업을 허용하거나 [이 링크]({APPENDIX_QUERY})를 사용하세요."))
 
 st.divider()
 _emblem_path = Path(__file__).parent / "kgu_emblem.png"

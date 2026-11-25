@@ -13,9 +13,10 @@ The model:
   Capital accum.:    K_{t+1}  = (1-delta) K_t  + I_t
                      KG_{t+1} = (1-delta) KG_t + IG_t
   Resource constr.:  Y_t = C_t + I_t + IG_t + GC_t         (transfers G_T are not resource-using)
-  Government budget: tau_k,t*R_t*K_t + (labor-tax revenue) + tau_c,t*C_t = IG_t + GC_t + G_T,t
+  Government budget: tau_k,t*R_t*K_t + (labor-tax revenue) + tau_c,t*C_t + T_t
+                     = IG_t + GC_t + G_T,t
 
-Three taxes, combined in a "tax mix": each raises a fixed share (f_K, f_N, f_C,
+Four taxes, combined in a "tax mix": each raises a fixed share (f_K, f_N, f_C, f_L,
 summing to 1) of total government spending G_t every period:
 
   * capital tax     -- a rate tau_k,t on (gross) rental income from capital R_t*K_t,
@@ -28,6 +29,9 @@ summing to 1) of total government spending G_t every period:
   * consumption tax -- a rate tau_c,t on private consumption: consumers pay
                         p_t = 1+tau_c,t per unit, a wedge on the labor-leisure margin
                         only (a constant rate leaves the saving margin alone).
+  * lump-sum tax    -- the same amount T_t = f_L*G_t per person, paid by every
+                        household of either type (the population is 1): no wedge on
+                        any margin, but it lowers each household's non-wage income.
 
 Total government spending G_t is split into three shares of output that sum to the
 total government-spending ratio s_G = IG/Y + GC/Y + G_T/Y:
@@ -54,21 +58,24 @@ from typing import Literal, Optional, Union
 
 import numpy as np
 
-Financing = Union[Literal["capital_tax", "labor_tax", "consumption_tax"], tuple]
+Financing = Union[Literal["capital_tax", "labor_tax", "consumption_tax", "lump_sum_tax"], tuple]
 
 HTM_LABOR_TAX_SHARE = 0.5  # default h: hand-to-mouth households' labor-tax rate, as a share of optimizers'
 
 
 def _tax_mix(financing) -> tuple:
-    """Shares (capital tax, labor tax, consumption tax) of revenue raised by each tax,
-    normalized to sum to 1. Also accepts a name ("capital_tax", "labor_tax",
-    "consumption_tax")."""
+    """Shares (capital tax, labor tax, consumption tax, lump-sum tax) of revenue raised
+    by each tax, normalized to sum to 1. Three shares mean no lump-sum tax. Also
+    accepts a name ("capital_tax", "labor_tax", "consumption_tax", "lump_sum_tax")."""
     if isinstance(financing, str):
-        return {"capital_tax": (1.0, 0.0, 0.0), "labor_tax": (0.0, 1.0, 0.0),
-                "consumption_tax": (0.0, 0.0, 1.0)}[financing]
+        return {"capital_tax": (1.0, 0.0, 0.0, 0.0), "labor_tax": (0.0, 1.0, 0.0, 0.0),
+                "consumption_tax": (0.0, 0.0, 1.0, 0.0),
+                "lump_sum_tax": (0.0, 0.0, 0.0, 1.0)}[financing]
     mix = tuple(float(v) for v in financing)
-    if len(mix) != 3 or min(mix) < 0 or sum(mix) <= 0:
-        raise ValueError("The tax mix needs three non-negative shares with a positive sum.")
+    if len(mix) == 3:
+        mix += (0.0,)
+    if len(mix) != 4 or min(mix) < 0 or sum(mix) <= 0:
+        raise ValueError("The tax mix needs four non-negative shares with a positive sum.")
     return tuple(v / sum(mix) for v in mix)
 
 
@@ -144,7 +151,7 @@ class SteadyState:
     s_GC: float
     s_GT: float
     phi: float       # utility weight of GC in effective consumption C + phi*GC
-    tax_mix: tuple   # shares of revenue from (capital tax, labor tax, consumption tax)
+    tax_mix: tuple   # shares of revenue from (capital, labor, consumption, lump-sum tax)
     kappa: float
     alpha: float
     w: float
@@ -170,6 +177,11 @@ class SteadyState:
     CH: float = float("nan")  # per-capita consumption / hours of hand-to-mouth households
     NH: float = float("nan")
     htm_share: float = HTM_LABOR_TAX_SHARE  # h: hand-to-mouth labor-tax rate / optimizers'
+
+    @property
+    def T(self) -> float:
+        """Lump-sum tax per person, paid by every household: f_L*G."""
+        return self.tax_mix[3] * self.G
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
@@ -281,15 +293,17 @@ def steady_state_for_policy(theta_N: float, delta: float, r: float, A: float, th
 # --------------------------------------------------------------------------
 # 2b. Two household types (lam > 0)
 #
-#   Taxes: each of the three raises a fixed share (f_K, f_N, f_C) of G every period.
+#   Taxes: each of the four raises a fixed share (f_K, f_N, f_C, f_L) of G every period.
 #     Capital:      tau_k = f_K*G / (R*K) = f_K*G / (theta_K*Y), on optimizers' rental income.
 #     Labor:        tau_n on optimizers' wages, h*tau_n on hand-to-mouth wages:
 #                   tau_n = f_N*G / (w*((1-lam)*N^O + h*lam*N^H)).
 #     Consumption:  tau_c = f_C*G / C on everyone's private consumption; p = 1+tau_c.
+#     Lump-sum:     T = f_L*G from every household, whatever its type.
 #   * Hand-to-mouth (share lam): no capital, consume all income each period, receive
 #     ALL cash transfer G_T (G_T/lam each); with w_H = (1-h*tau_n)*w:
-#       p*C^H = w_H*N^H + G_T/lam,   theta_L*(C^H + phi*GC)/(1-N^H) = w_H/p
-#   * Optimizers (share 1-lam): own all capital, receive no cash transfer:
+#       p*C^H = w_H*N^H + G_T/lam - T,   theta_L*(C^H + phi*GC)/(1-N^H) = w_H/p
+#   * Optimizers (share 1-lam): own all capital, receive no cash transfer, pay T; their
+#     budget is implied by the resource constraint, so T needs no term of its own here:
 #       theta_L*(C^O + phi*GC)/(1-N^O) = (1-tau_n)*w/p,  Euler in (C^O + phi*GC)*p
 #       with the after-tax return (1-tau_k)*R.
 #   Aggregates:  C = lam*C^H + (1-lam)*C^O,  N = lam*N^H + (1-lam)*N^O.
@@ -297,12 +311,12 @@ def steady_state_for_policy(theta_N: float, delta: float, r: float, A: float, th
 # --------------------------------------------------------------------------
 
 def _htm_choice(w_H: float, GT: float, GC: float, lam: float,
-                theta_L: float, phi: float, p: float = 1.0) -> tuple[float, float]:
+                theta_L: float, phi: float, p: float = 1.0, T: float = 0.0) -> tuple[float, float]:
     """Hand-to-mouth household's static choice: maximize ln(C+phi*GC) + theta_L*ln(1-N)
-    subject to p*C = w_H*N + GT/lam, with w_H its after-labor-tax wage and p = 1 +
-    consumption-tax rate. Returns (N^H, C^H); N^H is 0 (corner) if cash transfer is so
-    large the household would rather not work."""
-    m = GT / lam  # cash transfer per hand-to-mouth household
+    subject to p*C = w_H*N + GT/lam - T, with w_H its after-labor-tax wage, p = 1 +
+    consumption-tax rate and T the lump-sum tax. Returns (N^H, C^H); N^H is 0 (corner)
+    if cash transfer is so large the household would rather not work."""
+    m = GT / lam - T  # non-wage income: cash transfer less the lump-sum tax
     NH = max(0.0, (w_H - theta_L * (m + p * phi * GC)) / (w_H * (1.0 + theta_L)))
     return NH, (w_H * NH + m) / p
 
@@ -315,7 +329,7 @@ def _tank_solve(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
     falls as N rises); an outer damped iteration then updates tau_n. In a steady state
     C = s_C*Y is known, so the consumption-tax rate is f_C*s_G/s_C."""
     s_G = s_IG + s_GC + s_GT
-    f_K, f_N, f_C = tax_mix
+    f_K, f_N, f_C, f_L = tax_mix
     tau_k = f_K * s_G / (1.0 - theta_N)
 
     def given_N(N, tau_n):
@@ -325,7 +339,7 @@ def _tank_solve(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
         s_C = 1.0 - supply["s_I"] - s_IG - s_GC
         p = 1.0 + f_C * s_G / max(s_C, 1e-12)
         NH, CH = _htm_choice((1.0 - htm_share * tau_n) * w, s_GT * Y, s_GC * Y,
-                             lam, theta_L, phi, p)
+                             lam, theta_L, phi, p, f_L * s_G * Y)
         CO = (s_C * Y - lam * CH) / (1.0 - lam)
         NO = 1.0 - theta_L * p * (CO + phi * s_GC * Y) / ((1.0 - tau_n) * w)
         return dict(supply=supply, N=N, tau_k=tau_k, tau_n=tau_n, p=p, Y=Y, s_C=s_C, NH=NH,
@@ -366,6 +380,9 @@ def _steady_state_tank(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
         raise ValueError("Government share too large: steady-state consumption share <= 0.")
     if not (0 < sol["NO"] < 1):
         raise ValueError(f"Implied optimizer labor supply N={sol['NO']:.3f} is outside (0,1).")
+    if sol["NH"] >= 1:
+        raise ValueError("The lump-sum tax exceeds what a hand-to-mouth household can earn "
+                         "even working all its time; lower the lump-sum tax's share (item B).")
     if sol["CO"] <= 0 or sol["CH"] <= 0:
         raise ValueError("Implied consumption of one household type is <= 0; "
                          "try a different hand-to-mouth share or composition.")
@@ -417,9 +434,10 @@ def _tank_eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     Solves aggregate hours N and the labor-tax rate tau_n by Newton's method on
     lam*N^H + (1-lam)*N^O = N and the labor tax's revenue = f_N*G, and the consumer
     price p = 1+tau_c by bisection on tau_c*C = f_C*G. The capital-tax rate is
-    f_K*G / (theta_K*Y), since rental income is theta_K*Y."""
+    f_K*G / (theta_K*Y), since rental income is theta_K*Y. The lump-sum tax is f_L*G
+    per person."""
     lam, theta_L, phi = ss.lam, ss.theta_L, ss.phi
-    f_K, f_N, f_C = ss.tax_mix
+    f_K, f_N, f_C, f_L = ss.tax_mix
     K, CO, KG = ss.K * np.exp(k), ss.CO * np.exp(c), ss.KG * np.exp(kg)
     u_IG, u_GC, u_GT = u
     IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
@@ -434,7 +452,7 @@ def _tank_eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
             w_H = (1.0 - h_share * tau_n) * w
 
             def htm(p):
-                return _htm_choice(w_H, GT, GC, lam, theta_L, phi, p)
+                return _htm_choice(w_H, GT, GC, lam, theta_L, phi, p, f_L * G)
             p = 1.0
             if f_C > 0:
                 # (p-1)*C = f_C*G, with C = lam*C^H(p) + (1-lam)*C^O; p <= hi since C^H >= 0.
@@ -789,8 +807,9 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
     u_GT, kg) from `ss` (see STATE_ROWS), one column per year (TransitionPath.state);
     each year's static block is solved
     exactly. Incomes are per person: market labor and capital income (before tax), and
-    disposable income = the right-hand side of each household's budget constraint
-    (spent on consumption including the consumption tax, and on investment).
+    disposable income = the right-hand side of each household's budget constraint, net
+    of the lump-sum tax T (spent on consumption including the consumption tax, and on
+    investment).
     With lam=0 everyone is an optimizer, who then also receives the cash transfer."""
     lam = ss.lam
     rows = []
@@ -802,17 +821,19 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
         tau_nH = ss.htm_share * tau_n
         R = ss.theta_K * e["Y"] / K  # rental rate of capital
         KO = K / (1.0 - lam)  # capital per optimizer
+        T = ss.tax_mix[3] * (IG + GC + GT)  # lump-sum tax per person
         rows.append(dict(
             Y=e["Y"], N=e["N"], w=e["w"], R=R, tau_k=tau_k, tau_n=tau_n,
-            tau_nH=tau_nH if lam > 0 else np.nan, tau_c=e["p"] - 1.0,
+            tau_nH=tau_nH if lam > 0 else np.nan, tau_c=e["p"] - 1.0, T=T,
             G=IG + GC + GT, IG=IG, GC=GC, GT=GT,
             CO=ss.CO * np.exp(c), NO=e["NO"],
             CH=e["CH"] if lam > 0 else np.nan, NH=e["NH"] if lam > 0 else np.nan,
             labor=e["w"] * e["N"], capital=R * K,
             labor_O=e["w"] * e["NO"], capital_O=R * KO,
             labor_H=e["w"] * e["NH"] if lam > 0 else np.nan,
-            income_O=(1.0 - tau_n) * e["w"] * e["NO"] + (1.0 - tau_k) * R * KO + (GT if lam == 0 else 0.0),
-            income_H=(1.0 - tau_nH) * e["w"] * e["NH"] + GT / lam if lam > 0 else np.nan,
+            income_O=(1.0 - tau_n) * e["w"] * e["NO"] + (1.0 - tau_k) * R * KO
+                     + (GT if lam == 0 else 0.0) - T,
+            income_H=(1.0 - tau_nH) * e["w"] * e["NH"] + GT / lam - T if lam > 0 else np.nan,
         ))
     out = {key: np.array([row[key] for row in rows]) for key in rows[0]}
     out["lam"] = lam
