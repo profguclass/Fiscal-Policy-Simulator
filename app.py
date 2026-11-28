@@ -350,7 +350,7 @@ def reset_to_benchmark():
 @st.dialog(L("Set the benchmark economy", "기준 경제 설정"), width="large")
 def benchmark_dialog():
     st.write(L("The benchmark is the economy Sections S1 and S2 compare against, and where "
-               "**↺ Reset** takes the sidebar. Your benchmark lasts until you "
+               "**↺ Reset** takes the Control Panel. Your benchmark lasts until you "
                "reload the page and does not affect anyone else.",
                "기준 경제는 S1과 S2가 비교의 기준으로 삼는 경제이며, **↺ 초기화**를 누르면 "
                "제어판이 이 값으로 돌아갑니다. 직접 정한 기준 경제는 페이지를 새로 고칠 때까지 "
@@ -430,7 +430,7 @@ st.sidebar.radio("Language / 언어", list(LANGS), format_func=LANGS.get, horizo
                  key="lang", on_change=switch_language, label_visibility="collapsed")
 btn_c1, btn_c2, btn_c3 = st.sidebar.columns(3)
 if btn_c1.button(L("↺ Reset", "↺ 초기화"), use_container_width=True,
-                 help=L("Reset the sidebar to the benchmark", "제어판을 기준 경제의 값으로 되돌립니다")):
+                 help=L("Reset the Control Panel to the benchmark", "제어판을 기준 경제의 값으로 되돌립니다")):
     reset_to_benchmark()
 run_clicked = btn_c2.button(L("▶ Run", "▶ 실행"), type="primary", use_container_width=True,
                             help=L("Run the simulation with these settings", "이 설정으로 시뮬레이션을 실행합니다"))
@@ -1105,7 +1105,7 @@ def settings_comparison():
             + "; ".join(changes) + "."
     else:
         s12 = L("**The current settings are the benchmark**, so (A) and (B) are the same "
-                "economy. Change a sidebar item and click **▶ Run** to compare.",
+                "economy. Change a Control Panel item and click **▶ Run** to compare.",
                 "**현재 설정이 기준 경제와 같으므로** (A)와 (B)는 같은 경제입니다. 비교하려면 "
                 "제어판의 항목을 바꾸고 **▶ 실행**을 누르세요.")
     if dG_pct == 0:
@@ -1153,7 +1153,7 @@ settings_comparison()
 st.info(L(
     "**What this page compares.** **S1** and **S2** compare two economies: **(A) the "
     "benchmark**, a fixed reference economy (described under S1; change it with "
-    "⚙ Benchmark), and **(B) the economy under the sidebar's current settings** (items "
+    "⚙ Benchmark), and **(B) the economy under the Control Panel's current settings** (items "
     "A-F), with G/Y = A1 + C1. S1 compares their long-run equilibria; S2 follows the "
     "economy year by year as it moves from (A) to (B). **S3** changes only government "
     "spending, by item C (a rise or a cut, split as in item C3, for the time set in item "
@@ -1176,7 +1176,7 @@ st.write(L("Exact, closed-form solution of the model's long-run (“great ratios
            f"{BENCH_f_GT_pct:.0f}% cash transfer, φ={BENCH_phi:.2f}, hand-to-mouth share "
            f"λ={BENCH_lam:.2f}, hand-to-mouth labor-tax rate h={BENCH_htm_pct:.0f}% of the "
            f"optimizers'; θ_N=0.58 and δ=10%) vs. "
-           "**whatever the sidebar is currently set to**.",
+           "**whatever the Control Panel is currently set to**.",
            "모형의 장기(“대비율”) 균형을 닫힌 형태로 정확히 푼 결과입니다. **기준 시나리오**"
            f"(세수 구성 노동소득세 {BENCH_f_N_pct:.0f}%, 자본소득세 {BENCH_f_K_pct:.0f}%, "
            f"소비세 {BENCH_f_C_pct:.0f}%, 정액세 {BENCH_f_L_pct:.0f}%; θ_G={BENCH_theta_G:.2f}, "
@@ -1408,7 +1408,7 @@ if not benchmark_error and cumulative_path is not None:
              (L("Government spending share G/Y (%)", "정부지출 비중 G/Y (%)"), perf["G"] / perf["Y"] * 100,
               "#7c3aed", b.G / b.Y * 100)],
             L("Here the \"shock\" is the *entire* gap between the benchmark and the "
-              "sidebar's current settings, not a single isolated policy lever. "
+              "Control Panel's current settings, not a single isolated policy lever. "
               "G/Y is government spending as a share of output in each year: it "
               "moves with both the spending path and output.",
               "여기서 \"충격\"은 하나의 정책 수단이 아니라 기준 경제와 제어판의 현재 설정 사이의 "
@@ -1697,7 +1697,7 @@ st.write(L(f"Simulates **{change_word} G/Y by {abs(dG_pct):.1f} percentage point
            "of the change in government spending, in each economy and the difference: "
            "**long-run** (the new steady state vs the starting one) and **on impact** (year 0, "
            "when the change starts and capital has not moved yet). The difference shows how the "
-           "sidebar's settings change the effect of spending. For a cut, ΔG is negative, so a "
+           "Control Panel's settings change the effect of spending. For a cut, ΔG is negative, so a "
            "positive multiplier means X falls with the cut. A small change (about 1 point) "
            "measures the effect of a marginal dollar at each economy's current size of "
            "government; a larger one gives the average effect over the whole change. Variables "
@@ -1994,7 +1994,7 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   economy" can replace: tax revenue 30% labor tax, 30% capital tax, 40% consumption tax, 0% lump-sum tax; θ_G=0.10, r=6.5%, G/Y=20% split
   20/50/30 into public investment,
   in-kind transfer and cash transfer, φ=0.50, λ=0.3, h=50%; θ_N=0.58, δ=10% and 20% target
-  hours) against whatever the sidebar is *currently*
+  hours) against whatever the Control Panel is *currently*
   set to, with G/Y = A1 + C1 (back at A1 in the long run if item C2 makes the change
   temporary), so every control (tax mix, composition, φ, θ_G, G/Y, household types)
   shows up as a difference there -- including the tax mix alone, since the capital-,

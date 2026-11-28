@@ -102,7 +102,7 @@ def render(ko=False):
 
     The government has four taxes. The labor-tax rate is the fraction of wages it takes
     from optimizers; hand-to-mouth households pay a fraction h of that rate, chosen in
-    sidebar item B2 (half by default), so a fraction below one is a simple progressive
+    Control Panel item B2 (half by default), so a fraction below one is a simple progressive
     scheme. The capital-tax rate is the fraction of rental income from machines that the
     government takes. The consumption-tax rate is the fraction added on top of the price
     of everything a household buys. The lump-sum tax is a fixed amount that every
@@ -621,7 +621,7 @@ def render(ko=False):
     st.markdown(T(
         """
     **What the government does.** The government sets its total spending as a share of
-    output (sidebar item A1) and divides it into its three parts (item A2); item C changes
+    output (Control Panel item A1) and divides it into its three parts (item A2); item C changes
     that share, permanently or for a few years. Its total spending each year is exactly
     public investment plus in-kind transfer plus cash transfer.
 
@@ -644,7 +644,7 @@ def render(ko=False):
     st.markdown(T(
         """
     **How the government pays.** The government cannot borrow, so every year the four
-    taxes together must pay for all of its spending. Sidebar item B1 fixes the share of
+    taxes together must pay for all of its spending. Control Panel item B1 fixes the share of
     spending that each tax pays for, in the order labor, capital, consumption, lump-sum,
     and the four shares add up to one. The tax rates then adjust each year so that each tax raises
     exactly its share. Item B2 sets h, the hand-to-mouth households' labor-tax rate as a
