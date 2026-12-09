@@ -341,7 +341,7 @@ def switch_language():
 # settings always describe the same economy, whatever benchmark a user compares against.
 DEFAULT_BENCH = dict(f_N=50.0, f_K=30.0, f_C=20.0, f_L=0.0, theta_G=0.10, s_G=30.0,
                    f_IG=20.0, f_GC=60.0, f_GT=20.0, phi=0.50, lam_M=0.50, lam_L=0.30, htm=50.0,
-                   kM=30.0, htmL=20.0, gtM=30.0)
+                   kM=30.0, htmL=20.0, gtM=20.0)
 
 # Fixed calibration, not sidebar controls: the labor share of income, the depreciation
 # rate, and the default benchmark's targets -- hours worked, the wage gaps between the
@@ -540,12 +540,12 @@ gtM_pct = st.sidebar.number_input(
     help=L("The share of the cash transfer Gᵀ paid to middle-income households; low-income "
            "households receive the rest. Each household of a type gets an equal amount: "
            "middle-income households g·Gᵀ/λᴹ each and low-income households (1−g)·Gᵀ/λᴸ "
-           "each. The default, 30%, reflects that Korea's largest cash transfers, the "
+           "each. The default, 20%, reflects that Korea's largest cash transfers, the "
            "national and basic pensions, reach well beyond the bottom 30%. 0% targets the "
            "whole cash transfer at low-income households.",
            "현금이전 Gᵀ 중 중간소득 가계에 지급되는 비중이며, 나머지는 저소득 가계가 받습니다. "
            "같은 유형의 가계는 같은 금액을 받습니다. 중간소득 가계는 하나가 g·Gᵀ/λᴹ를, 저소득 "
-           "가계는 하나가 (1−g)·Gᵀ/λᴸ를 받습니다. 기본값 30%는 한국의 가장 큰 현금이전인 "
+           "가계는 하나가 (1−g)·Gᵀ/λᴸ를 받습니다. 기본값 20%는 한국의 가장 큰 현금이전인 "
            "국민연금과 기초연금이 하위 30%를 훨씬 넘어 지급된다는 점을 반영합니다. 0%이면 현금이전 "
            "전부를 저소득 가계에 지급합니다."),
     key=wkey("gtM_pct"))
@@ -2063,7 +2063,7 @@ METHOD_KO = """
 - **지출 구성(항목 A2)**: 총정부지출 G/Y는 공공투자 Iᴳ(Kᴳ로 축적되며 θ_G>0이면 생산성을 높임.
   Kᴳ는 기준 경제 공공자본의 약 절반인 고정된 기준량 K̄ᴳ에 대한 비율 (Kᴳ/K̄ᴳ)^θG로 생산에 들어가므로
   θ_G가 높을수록 산출량이 늘고, θ_G>0이면 Iᴳ의 비중이 양수여야 함), 현물이전 Gᶜ(정부소비이며 가계는
-  C+φ·Gᶜ를 통해 평가), 현금이전 Gᵀ(저소득 가계에, 그리고 항목 A3의 비중(기본값 30%)만큼 중간소득 가계에 지급되는 이전)로 나뉩니다. 세 비중은 백분율로
+  C+φ·Gᶜ를 통해 평가), 현금이전 Gᵀ(저소득 가계에, 그리고 항목 A3의 비중(기본값 20%)만큼 중간소득 가계에 지급되는 이전)로 나뉩니다. 세 비중은 백분율로
   입력하며, 합이 100%가 아니면 비례적으로 조정됩니다. Iᴳ와 Gᶜ는 산출량을 사용하고(Y=C+I+Iᴳ+Gᶜ), Gᵀ는
   소득을 가계로 옮길 뿐입니다.
 - **가계 유형(항목 E)**: 고소득 가계(비중 λᴴ = 1 − λᴹ − λᴸ; 자본의 나머지 소유, 저축 결정, 자본소득세와
@@ -2132,7 +2132,7 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   benchmark's public capital, so a higher θ_G raises output, and θ_G>0 needs a
   positive Iᴳ share), in-kind transfer Gᶜ (government consumption, valued by households
   through C+φ·Gᶜ), and cash transfer Gᵀ (paid to low-income households and, by the share
-  in item A3, 30% by default, to middle-income households). The three
+  in item A3, 20% by default, to middle-income households). The three
   shares are typed in as percentages; if they don't add up to 100% they are rescaled
   proportionally. Iᴳ and Gᶜ use up output (Y=C+I+Iᴳ+Gᶜ); Gᵀ only moves income.
 - **Household types (item E)**: high income (share λᴴ = 1 − λᴹ − λᴸ; own the rest of the

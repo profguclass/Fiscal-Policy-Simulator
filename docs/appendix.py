@@ -97,7 +97,7 @@ def render(ko=False):
     public investment, which builds public capital such as roads and bridges. The second
     is in-kind transfer, goods and services the government hands to everyone directly. The
     third is cash transfer, money paid to low-income households and, by a share chosen in
-    Control Panel item A3 (30% by default), to middle-income households. Public capital is a
+    Control Panel item A3 (20% by default), to middle-income households. Public capital is a
     stock, built up over time by public investment.
 
     Households may value in-kind transfer less than goods they buy for themselves. A number
@@ -148,7 +148,7 @@ def render(ko=False):
 
     정부의 총지출은 세 부분의 합입니다. 첫째는 도로와 다리 같은 공공자본을 만드는 공공투자입니다.
     둘째는 정부가 모든 사람에게 직접 건네는 재화와 서비스인 현물이전입니다. 셋째는 저소득 가계에,
-    그리고 제어판 항목 A3에서 정하는 비중(기본값 30%)만큼 중간소득 가계에 지급하는 돈인
+    그리고 제어판 항목 A3에서 정하는 비중(기본값 20%)만큼 중간소득 가계에 지급하는 돈인
     현금이전입니다. 공공자본은 공공투자로 시간이 지나며 쌓이는 스톡입니다.
 
     가계는 현물이전을 스스로 사는 재화보다 낮게 평가할 수 있습니다. 0과 1 사이의 수인 현물

@@ -25,7 +25,7 @@ The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion an
 government spending ₩900 trillion (G/Y = 30%), split 20/60/20 across public investment,
 in-kind transfer and cash transfer, with revenue 50% from the labor tax, 30% from the
 capital tax and 20% from the consumption tax; C/Y = 50%; household shares
-λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; middle-income households own k = 30% of private capital and receive g = 30% of the cash
+λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; middle-income households own k = 30% of private capital and receive g = 20% of the cash
 transfer; low-income households pay hᴸ = 20% of the high-income labor-tax rate;
 θ_G = 0.10, φ = 0.50 and h = 50%. Users can replace this
 benchmark with their own (**⚙ Benchmark**). Levels are shown in ₩ trillion; per-person
@@ -81,7 +81,7 @@ the equations in boxes.
   (after-tax rent less their share of investment), spend all their income each year,
   and pay the capital tax and the labor tax h·τⁿ (h = 50% by default, item B). Low-income households (λᴸ) also spend all their
   income, pay the labor tax hᴸ·τⁿ (hᴸ = 20% by default), and receive the cash transfer
-  not paid to middle-income households (who get the share g = 30% by default). Everyone pays the
+  not paid to middle-income households (who get the share g = 20% by default). Everyone pays the
   consumption and lump-sum taxes. Utility is `ln(C + φ·Gᶜ) + θ_L·ln(1 − N)`.
 - **Production.** `Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂`, with θK + θ₁ + θ₂ = 1.
   High- and middle-income households work in the primary labor market N₁, a CES
