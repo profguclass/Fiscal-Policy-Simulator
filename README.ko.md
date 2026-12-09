@@ -6,7 +6,7 @@
 걷고 무엇에 지출할지 정한 뒤, 그 결과가 산출량, 노동시간, 자본, 세율, 불평등, 후생에
 미치는 영향을 장기적으로, 그리고 이행 과정에서 해마다 확인합니다.
 
-**앱 열기:** <https://profguclass.github.io/Fiscal-Policy-Simulator/>
+**앱 열기:** [한국어](https://profguclass.github.io/Fiscal-Policy-Simulator/?lang=ko) | [English](https://profguclass.github.io/Fiscal-Policy-Simulator/)
 
 ## 학생들이 바꿀 수 있는 것
 
