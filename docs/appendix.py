@@ -659,6 +659,17 @@ def render(ko=False):
     output is ₩3,000 trillion; with government spending at 30% of output, that is ₩900
     trillion of spending.
 
+    **Why the depreciation rate is 10%.** Ten percent a year is more than machines and
+    buildings actually wear out, about 5 to 6 percent. But the island does not grow, so in
+    its steady state investment only replaces what wears out, while a real, growing economy
+    also invests to add to its capital. The depreciation rate here stands in for both:
+    actual depreciation plus trend growth, roughly 6 plus 3 to 4 percent. The data targets
+    above already fix private investment at 26% of output, so the depreciation rate only
+    decides how large the capital stock is. At 10%, private and public capital together are
+    about 3.2 times output, close to the data; at 6% they would be about 5.3 times output,
+    and the real interest rate would have to fall to about 1.6% to keep consumption at half
+    of output.
+
     **The transition.** When the government changes its policy, machines and public
     capital can change only slowly, year by year, through investment, while consumption,
     hours, wages, and the rental rate can jump at once. The app finds the one path along
@@ -679,6 +690,14 @@ def render(ko=False):
     정합니다. 실질이자율은 민간소비가 산출량의 절반이 되도록 정합니다. 총요소생산성은 산출량이
     3,000조 원이 되도록 정하며, 정부지출이 산출량의 30%이므로 지출은 900조 원입니다.
 
+    **감가상각률이 10%인 이유.** 연 10%는 기계와 건물이 실제로 닳는 비율인 약 5~6%보다
+    높습니다. 그러나 이 섬은 성장하지 않으므로 정상상태에서 투자는 닳은 부분을 대체할 뿐인 반면,
+    실제로 성장하는 경제는 자본을 늘리기 위해서도 투자합니다. 여기서 감가상각률은 둘을 함께
+    나타냅니다. 실제 감가상각에 추세 성장률을 더한 값, 대략 6%에 3~4%를 더한 값입니다. 위의 자료
+    목표가 이미 민간투자를 산출량의 26%로 정하므로, 감가상각률은 자본스톡의 크기만 정합니다.
+    10%이면 민간자본과 공공자본의 합이 산출량의 약 3.2배로 자료에 가깝지만, 6%이면 약 5.3배가 되고,
+    소비를 산출량의 절반으로 유지하려면 실질이자율이 약 1.6%로 내려가야 합니다.
+
     **이행.** 정부가 정책을 바꾸면 기계와 공공자본은 투자를 통해 해마다 천천히만 변할 수 있고,
     소비, 노동시간, 임금, 임대료율은 즉시 뛸 수 있습니다. 앱은 모든 규칙이 매년 성립하고 섬이 새
     정상상태로 수렴하는 단 하나의 경로를 찾습니다. S2의 이행경로 그래프가 보여 주는 것이 그
@@ -694,6 +713,8 @@ def render(ko=False):
                       r"기본 기준 경제의 보정 목표:"))
         st.latex(r"N = \tfrac13,\quad \frac{w^M}{w^H} = \frac{w^L}{w^M} = \tfrac12,\quad \frac{C}{Y}=0.5,"
                  r"\quad Y = 3000,\quad G = 900\ (\text{" + T("₩ trillion", "조 원") + r"})")
+        st.latex(r"\delta = 0.10 \approx \delta_{\text{" + T("actual", "실제") + r"}} + g, \qquad "
+                 r"\frac{K+K^G}{Y} = \frac{I/Y + I^G/Y}{\delta} = \frac{0.26+0.06}{0.10} = 3.2")
         st.markdown(T(
             r"$K_0$ and $K^G_0$ are given by the old steady state; consumption, hours, wages and "
             r"$R_t$ may jump at $t=0$. The transition path satisfies every condition of A.2–A.6 "
