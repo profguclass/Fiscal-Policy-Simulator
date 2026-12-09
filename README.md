@@ -1,5 +1,7 @@
 # Fiscal Policy PBL Simulator 2.0 — a classroom tool
 
+English | [한국어](README.ko.md)
+
 An interactive general-equilibrium model for teaching public economics.
 Students choose how a government taxes and what it spends on, then see the
 effects on output, hours, capital, tax rates, inequality and welfare, both in
