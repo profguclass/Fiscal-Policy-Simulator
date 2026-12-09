@@ -32,6 +32,14 @@ def render(ko=False):
             r"**2단계. 1계 조건.** 각 선택변수에 대한 도함수를 0으로 놓습니다.")
 
     st.title(T("Appendix: The model, agent by agent", "부록: 경제주체별로 본 모형"))
+
+    def to_other_language():
+        """Switches the Appendix's language, as the button under the app's title does;
+        the URL keeps the choice."""
+        st.session_state["lang"] = "en" if ko else "ko"
+        st.query_params["lang"] = st.session_state["lang"]
+
+    st.button(T("🌐 한국어로 보기", "🌐 View in English"), on_click=to_other_language)
     st.markdown(T(
         """
     Each part of the model is told first as a story, in words only. The box that follows,
