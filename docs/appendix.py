@@ -39,9 +39,10 @@ def render(ko=False):
 
     Picture an island whose population adds up to exactly one. On it live five kinds of
     agents. There are **firms**, which make goods. There are **high-income households**,
-    who look ahead, own all the island's private machines, and save for the future. There
-    are **middle-income households**, who own nothing, cannot save or borrow, and spend
-    each year's income in that same year. There are **low-income households**, who are
+    who look ahead, own most of the island's private machines, and decide how much to
+    save for the future. There are **middle-income households**, who own a fixed share of
+    the machines, like a pension or fund account, but cannot save or borrow on their own,
+    and spend each year's income in that same year. There are **low-income households**, who are
     just as unable to save, work in a separate and lower-paid labor market, and receive
     all of the government's cash transfer. And there is a **government**, which spends,
     builds, and taxes.
@@ -59,9 +60,10 @@ def render(ko=False):
     같은 부분을 공식적인 방정식으로 보여 줍니다.
 
     인구를 모두 더하면 정확히 1이 되는 섬을 떠올려 보세요. 이 섬에는 다섯 종류의 경제주체가
-    삽니다. 재화를 만드는 **기업**이 있습니다. 앞을 내다보고, 섬의 민간 기계를 모두 소유하며,
-    미래를 위해 저축하는 **고소득 가계**가 있습니다. 아무것도 소유하지 않고, 저축도 차입도 할 수
-    없어 매년의 소득을 그해에 모두 쓰는 **중간소득 가계**가 있습니다. 마찬가지로 저축할 수 없고,
+    삽니다. 재화를 만드는 **기업**이 있습니다. 앞을 내다보고, 섬의 민간 기계 대부분을
+    소유하며, 미래를 위해 얼마나 저축할지 정하는 **고소득 가계**가 있습니다. 연금이나 펀드 계좌처럼
+    기계의 고정된 지분을 소유하지만 스스로 저축도 차입도 할 수 없어 매년의 소득을 그해에 모두 쓰는
+    **중간소득 가계**가 있습니다. 마찬가지로 저축할 수 없고,
     분리된 저임금 노동시장에서 일하며, 정부의 현금이전을 모두 받는 **저소득 가계**가 있습니다.
     그리고 지출하고, 건설하고, 세금을 거두는 **정부**가 있습니다.
 
@@ -81,7 +83,7 @@ def render(ko=False):
     And there is private investment, the goods set aside to build new machines.
 
     Three inputs make the goods. The first is the stock of private capital, the machines
-    the high-income households own. The second and third are hours of work in two separate
+    the high- and middle-income households own. The second and third are hours of work in two separate
     labor markets. Every person has one unit of time each year; hours worked are the
     fraction of that time spent working, and whatever is left over is leisure. High- and
     middle-income households work in the **primary** labor market, where they are two
@@ -132,8 +134,8 @@ def render(ko=False):
     섬에서는 매년 세 가지 민간 수량이 가장 중요합니다. 만들어진 재화의 총량인 산출량, 가계가
     써 버리는 재화인 민간소비, 그리고 새 기계를 만들기 위해 떼어 둔 재화인 민간투자입니다.
 
-    재화는 세 가지 투입물로 만듭니다. 첫째는 고소득 가계가 소유한 기계, 즉 민간자본의
-    스톡입니다. 둘째와 셋째는 분리된 두 노동시장의 노동시간입니다. 모든 사람은 매년 한 단위의
+    재화는 세 가지 투입물로 만듭니다. 첫째는 고소득과 중간소득 가계가 소유한 기계, 즉
+    민간자본의 스톡입니다. 둘째와 셋째는 분리된 두 노동시장의 노동시간입니다. 모든 사람은 매년 한 단위의
     시간을 가지며, 노동시간은 그중 일하는 데 쓴 비율이고 나머지는 여가입니다. 고소득과 중간소득
     가계는 **1차** 노동시장에서 서로 다른 두 숙련 유형으로 일하고, 저소득 가계는 **2차**
     노동시장에서 일합니다.
@@ -179,6 +181,7 @@ def render(ko=False):
     | $Y_t,\ C_t,\ I_t$ | Output, private consumption, private investment |
     | superscript $i=H,M,L$ | A high-, middle- or low-income household |
     | $\lambda^H+\lambda^M+\lambda^L=1$ | Population shares of the three types |
+    | $k$ | Share of private capital owned by middle-income households (item E3); high-income households own $1-k$ |
     | $K_t,\ N^i_t$ | Private capital, hours worked by a type-$i$ household (a fraction of the time endowment; $1-N^i_t$ is leisure) |
     | $N_{1t},\ N_{2t}$ | Labor in the primary market (types $H$ and $M$) and the secondary market (type $L$) |
     | $w^i_t,\ R_t$ | Real wage of type $i$, rental rate of capital |
@@ -198,6 +201,7 @@ def render(ko=False):
     | $Y_t,\ C_t,\ I_t$ | 산출량, 민간소비, 민간투자 |
     | 위첨자 $i=H,M,L$ | 고소득, 중간소득, 저소득 가계 |
     | $\lambda^H+\lambda^M+\lambda^L=1$ | 세 유형의 인구 비중 |
+    | $k$ | 민간자본 중 중간소득 가계의 지분(항목 E3); 고소득 가계는 $1-k$를 소유 |
     | $K_t,\ N^i_t$ | 민간자본, 유형 $i$ 가계의 노동시간(시간 부존량 중 비율; $1-N^i_t$는 여가) |
     | $N_{1t},\ N_{2t}$ | 1차 노동시장(유형 $H$와 $M$)과 2차 노동시장(유형 $L$)의 노동 |
     | $w^i_t,\ R_t$ | 유형 $i$의 실질임금, 자본 임대료율 |
@@ -326,8 +330,10 @@ def render(ko=False):
     st.subheader(T("A.3 High-income households (share λᴴ)", "A.3 고소득 가계 (비중 λᴴ)"))
     st.markdown(T(
         """
-    **What high-income households want.** They own every machine on the island, so every
-    unit of rent goes to them. Each year they choose how much to consume, how many hours
+    **What high-income households want.** They own the share of the island's machines
+    that middle-income households do not, and they decide how much the island invests:
+    middle-income households' machines grow in step with theirs, so that the two always
+    own the same shares. Each year they choose how much to consume, how many hours
     to work, and how much to invest, and they do so to make the happiness of their whole,
     never-ending future as large as possible.
 
@@ -353,8 +359,9 @@ def render(ko=False):
     year's investment.
     """,
         """
-    **고소득 가계가 원하는 것.** 이들은 섬의 모든 기계를 소유하므로 임대료는 모두 이들에게
-    돌아갑니다. 이들은 매년 얼마나 소비하고, 몇 시간 일하고, 얼마나 투자할지를 정하며, 끝없이
+    **고소득 가계가 원하는 것.** 이들은 섬의 기계 중 중간소득 가계가 소유하지 않은 지분을
+    소유하며, 섬이 얼마나 투자할지 정합니다. 중간소득 가계의 기계는 이들의 기계와 같은 비율로
+    늘어나므로 두 지분은 항상 같습니다. 이들은 매년 얼마나 소비하고, 몇 시간 일하고, 얼마나 투자할지를 정하며, 끝없이
     이어지는 미래 전체의 행복이 가능한 한 커지도록 그렇게 합니다.
 
     어느 한 해의 행복은 두 부분으로 이루어집니다. 첫째는 실효 소비라고 부를 수 있는 것에서
@@ -377,7 +384,7 @@ def render(ko=False):
         st.latex(r"\max\ \sum_{t=0}^{\infty} \beta^t \Big[\ln\big(C^H_t + \phi\,G^C_t\big) + \theta_L \ln\big(1-N^H_t\big)\Big]")
         st.markdown(SUBJECT_TO)
         st.latex(r"(1+\tau^C_t)\,C^H_t + I^H_t = (1-\tau^N_t)\,w^H_t N^H_t + (1-\tau^K_t)\,R_t K^H_t - T_t")
-        st.latex(r"K^H_{t+1} = (1-\delta)\,K^H_t + I^H_t")
+        st.latex(r"K^H_{t+1} = (1-\delta)\,K^H_t + I^H_t, \qquad K^H_t = \frac{(1-k)\,K_t}{\lambda^H}")
     st.markdown(T(
         """
     **What high-income households do.** Two rules describe their best choices.
@@ -459,16 +466,21 @@ def render(ko=False):
                    "A.4 중간소득과 저소득 가계 (비중 λᴹ, λᴸ)"))
     st.markdown(T(
         """
-    **What they want.** Middle- and low-income households own no machines and can neither
-    save nor borrow, so whatever they receive this year they spend this year. Their
+    **What they want.** Middle- and low-income households can neither save nor borrow on
+    their own, so whatever they receive this year they spend this year. Low-income
+    households own no machines. Middle-income households own the share k of the machines
+    but hold it passively: high-income households decide the investment, and each year
+    middle-income households receive their share of the after-tax rent less their share
+    of that investment, the machines' net payout. Their
     happiness has the same two parts as high-income households': the logarithm of
     effective consumption and the leisure weight times the logarithm of leisure. Each year
     they choose how much to consume and how many hours to work to make that year's
     happiness as large as possible.
 
     Their budgets differ. A middle-income household spends its wage times its hours, less
-    the labor tax at the fraction h of the high-income rate, less the lump-sum tax; it gets
-    no cash transfer. A low-income household spends its whole wage income, since it pays no
+    the labor tax at the fraction h of the high-income rate, plus the net payout of its
+    machines, less the lump-sum tax; it gets no cash transfer. In the steady state the
+    net payout is the real interest rate times its machines. A low-income household spends its whole wage income, since it pays no
     labor tax, plus its part of the cash transfer, less the lump-sum tax: all of the
     island's cash transfer goes to low-income households, so each receives total cash
     transfer divided by the low-income share. Both pay the consumption tax on what they
@@ -476,13 +488,16 @@ def render(ko=False):
     problem one year at a time.
     """,
         """
-    **이들이 원하는 것.** 중간소득과 저소득 가계는 기계가 없고 저축도 차입도 할 수 없으므로 올해
-    받은 것은 올해 모두 씁니다. 이들의 행복은 고소득 가계와 같은 두 부분, 즉 실효 소비의 로그와
+    **이들이 원하는 것.** 중간소득과 저소득 가계는 스스로 저축도 차입도 할 수 없으므로 올해 받은
+    것은 올해 모두 씁니다. 저소득 가계는 기계가 없습니다. 중간소득 가계는 기계의 지분 k를 소유하지만
+    수동적으로 보유합니다. 투자는 고소득 가계가 정하고, 중간소득 가계는 매년 세후 임대료 중 자기
+    몫에서 그 투자 중 자기 몫을 뺀 것, 즉 기계의 순배당을 받습니다. 이들의 행복은 고소득 가계와 같은 두 부분, 즉 실효 소비의 로그와
     여가 가중치 곱하기 여가의 로그로 이루어집니다. 이들은 매년 그해의 행복이 가능한 한 커지도록
     얼마나 소비하고 몇 시간 일할지 정합니다.
 
     예산은 서로 다릅니다. 중간소득 가계는 임금 곱하기 노동시간에서 고소득 가계 세율의 h배인
-    노동소득세와 정액세를 뺀 만큼을 쓰며, 현금이전은 받지 않습니다. 저소득 가계는 노동소득세를 내지
+    노동소득세를 빼고, 기계의 순배당을 더하고, 정액세를 뺀 만큼을 쓰며, 현금이전은 받지 않습니다.
+    정상상태에서 순배당은 실질이자율 곱하기 기계입니다. 저소득 가계는 노동소득세를 내지
     않으므로 임금소득 전부에 현금이전 중 자기 몫을 더하고 정액세를 뺀 만큼을 씁니다. 섬의
     현금이전은 모두 저소득 가계에 가므로, 저소득 가계 하나는 총현금이전을 저소득 비중으로 나눈
     만큼을 받습니다. 둘 다 사는 것에 소비세를 냅니다. 올해 하는 일이 내년에 할 수 있는 일을 바꾸지
@@ -492,14 +507,16 @@ def render(ko=False):
         st.markdown(IN_SYMBOLS)
         st.latex(r"\max_{C^i_t,\,N^i_t}\ \ln\big(C^i_t + \phi\,G^C_t\big) + \theta_L \ln\big(1-N^i_t\big),\qquad i=M,L")
         st.markdown(SUBJECT_TO)
-        st.latex(r"(1+\tau^C_t)\,C^M_t = \big(1-h\,\tau^N_t\big)\,w^M_t N^M_t - T_t")
+        st.latex(r"(1+\tau^C_t)\,C^M_t = \big(1-h\,\tau^N_t\big)\,w^M_t N^M_t "
+                 r"+ \frac{k}{\lambda^M}\Big[(1-\tau^K_t)\,R_tK_t - I_t\Big] - T_t")
         st.latex(r"(1+\tau^C_t)\,C^L_t = w^L_t N^L_t + \frac{G^T_t}{\lambda^L} - T_t")
         st.markdown(T(
             r"Write $\tilde w^i_t$ for the after-tax wage, $\tilde w^M_t=(1-h\,\tau^N_t)\,w^M_t$ and "
-            r"$\tilde w^L_t=w^L_t$, and $m^i_t$ for non-wage income, $m^M_t=-T_t$ and "
-            r"$m^L_t=G^T_t/\lambda^L-T_t$.",
+            r"$\tilde w^L_t=w^L_t$, and $m^i_t$ for non-wage income, $m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]-T_t$ "
+            r"(in steady state $\frac{k}{\lambda^M}rK-T$) and $m^L_t=G^T_t/\lambda^L-T_t$.",
             r"세후 임금을 $\tilde w^i_t$로 씁니다: $\tilde w^M_t=(1-h\,\tau^N_t)\,w^M_t$, "
-            r"$\tilde w^L_t=w^L_t$. 노동 외 소득은 $m^i_t$로 씁니다: $m^M_t=-T_t$, "
+            r"$\tilde w^L_t=w^L_t$. 노동 외 소득은 $m^i_t$로 씁니다: "
+            r"$m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]-T_t$(정상상태에서 $\frac{k}{\lambda^M}rK-T$), "
             r"$m^L_t=G^T_t/\lambda^L-T_t$."
         ))
     st.markdown(T(
@@ -566,7 +583,7 @@ def render(ko=False):
     The labor tax falls on high-income wages at the full rate and on middle-income wages
     at the fraction h of the rate (item B2); low-income wages are exempt. The lower h is,
     the higher the high-income rate must be to raise the same revenue. The capital tax
-    falls on rental income, which only high-income households receive; since the firms pay
+    falls on rental income, which high- and middle-income households receive; since the firms pay
     the private-capital elasticity's share of output as rent, the capital-tax rate is the
     capital-tax share of spending divided by that share of output. Every household pays
     the consumption tax on its consumption and the same lump-sum tax.
@@ -583,7 +600,7 @@ def render(ko=False):
 
     노동소득세는 고소득 가계의 임금에 전체 세율로, 중간소득 가계의 임금에 세율의 h배(항목 B2)로
     부과되며, 저소득 가계의 임금은 면세입니다. h가 낮을수록 같은 세수를 거두기 위해 고소득 가계의
-    세율이 높아야 합니다. 자본소득세는 고소득 가계만 받는 임대소득에 부과되며, 기업은 산출량 중
+    세율이 높아야 합니다. 자본소득세는 고소득과 중간소득 가계가 받는 임대소득에 부과되며, 기업은 산출량 중
     민간자본 탄력성의 몫을 임대료로 지불하므로 자본소득세율은 지출 중 자본소득세의 비중을 산출량 중
     그 몫으로 나눈 값입니다. 모든 가계는 자신의 소비에 소비세를 내고 같은 정액세를 냅니다.
     """))
@@ -600,9 +617,9 @@ def render(ko=False):
         """
     **Adding up the households.** The island's totals come from weighting each kind of
     household by its share of the population. Total private consumption and total hours
-    are the share-weighted sums over the three types. Since only high-income households
-    own machines, the island's private capital and investment are the high-income share
-    times each high-income household's machines and investment.
+    are the share-weighted sums over the three types. Only high- and middle-income
+    households own machines, so the island's private capital is the sum of their
+    share-weighted holdings, and the same holds for investment.
 
     **The goods market.** When we add together the households' budgets and the
     government's budget, taxes paid cancel taxes received, and wages and rents cancel the
@@ -619,8 +636,8 @@ def render(ko=False):
     """,
         """
     **가계를 합산하기.** 섬 전체의 총량은 각 종류의 가계를 인구 중 비중으로 가중하여 구합니다.
-    총민간소비와 총노동시간은 세 유형에 대한 비중 가중합입니다. 기계는 고소득 가계만 소유하므로,
-    섬의 민간자본과 투자는 고소득 비중 곱하기 고소득 가계 하나의 기계와 투자입니다.
+    총민간소비와 총노동시간은 세 유형에 대한 비중 가중합입니다. 기계는 고소득과 중간소득 가계만 소유하므로,
+    섬의 민간자본은 두 유형의 보유량을 비중으로 가중한 합이며, 투자도 마찬가지입니다.
 
     **재화시장.** 가계들의 예산과 정부의 예산을 더하면, 내는 세금과 받는 세금이 상쇄되고 임금과
     임대료는 기업의 비용과 상쇄됩니다. 남는 것은 재화에 관한 명제입니다. 산출량은 민간소비,
@@ -634,7 +651,7 @@ def render(ko=False):
     with st.container(border=True):
         st.markdown(IN_SYMBOLS)
         st.latex(r"C_t = \sum_{i=H,M,L}\lambda^i C^i_t, \qquad N_t = \sum_{i=H,M,L}\lambda^i N^i_t, \qquad "
-                 r"K_t = \lambda^H K^H_t, \qquad I_t = \lambda^H I^H_t")
+                 r"K_t = \lambda^H K^H_t + \lambda^M K^M_t, \qquad K^M_t = \frac{k\,K_t}{\lambda^M}")
         st.latex(r"Y_t = C_t + I_t + I^G_t + G^C_t \qquad (G^T_t "
                  + T(r"\text{ does not appear}", r"\text{는 나타나지 않음}") + r")")
 

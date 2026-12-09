@@ -111,7 +111,7 @@ def level_panels(series_specs, yrs, cols=2):
 
 def government_revenue(out):
     """Total tax revenue from `household_outcomes`: the capital tax on all rental income
-    (high-income households own the capital), the labor tax on high-income wages at τⁿ
+    (owned by high- and middle-income households), the labor tax on high-income wages at τⁿ
     and on middle-income wages at τⁿᴹ = h·τⁿ (low-income households pay none), the
     consumption tax on total consumption, and the lump-sum tax T from everyone (the
     population is 1)."""
@@ -136,8 +136,9 @@ SUP = {"H": "ᴴ", "M": "ᴹ", "L": "ᴸ"}
 
 def market_incomes(out):
     """Market income (before taxes and transfers) per person of each type: wages, plus
-    capital income for high-income households, who own all the capital."""
-    return {"H": out["labor_H"] + out["capital_H"], "M": out["labor_M"], "L": out["labor_L"]}
+    capital income for high- and middle-income households, who own the capital."""
+    return {"H": out["labor_H"] + out["capital_H"], "M": out["labor_M"] + out["capital_M"],
+            "L": out["labor_L"]}
 
 
 def equilibrium_rows(ss, out=None, inequality=True):
@@ -203,8 +204,12 @@ def equilibrium_rows(ss, out=None, inequality=True):
                 f"저소득 가계 1인당 노동소득 wᴸNᴸ ({MN})"), out["labor_L"][0] * PP),
         (inc, L(f"Capital income per high-income household RKᴴ ({MN})",
                 f"고소득 가계 1인당 자본소득 RKᴴ ({MN})"), out["capital_H"][0] * PP),
+        (inc, L(f"Capital income per middle-income household RKᴹ ({MN})",
+                f"중간소득 가계 1인당 자본소득 RKᴹ ({MN})"), out["capital_M"][0] * PP),
         (inc, L(f"Market income per high-income household wᴴNᴴ + RKᴴ ({MN})",
                 f"고소득 가계 1인당 시장소득 wᴴNᴴ + RKᴴ ({MN})"), m["H"][0] * PP),
+        (inc, L(f"Market income per middle-income household wᴹNᴹ + RKᴹ ({MN})",
+                f"중간소득 가계 1인당 시장소득 wᴹNᴹ + RKᴹ ({MN})"), m["M"][0] * PP),
         (inc, L(f"Disposable income per high-income household yᴴ ({MN})",
                 f"고소득 가계 1인당 가처분소득 yᴴ ({MN})"), y["H"][0] * PP),
         (inc, L(f"Disposable income per middle-income household yᴹ ({MN})",
@@ -332,7 +337,8 @@ def switch_language():
 # shares λᴹ, λᴸ). Preferences and technology are always calibrated to it, so the same
 # settings always describe the same economy, whatever benchmark a user compares against.
 DEFAULT_BENCH = dict(f_N=50.0, f_K=30.0, f_C=20.0, f_L=0.0, theta_G=0.10, s_G=30.0,
-                   f_IG=20.0, f_GC=60.0, f_GT=20.0, phi=0.50, lam_M=0.50, lam_L=0.30, htm=50.0)
+                   f_IG=20.0, f_GC=60.0, f_GT=20.0, phi=0.50, lam_M=0.50, lam_L=0.30, htm=50.0,
+                   kM=35.0)
 
 # Fixed calibration, not sidebar controls: the labor share of income, the depreciation
 # rate, and the default benchmark's targets -- hours worked, the wage gaps between the
@@ -363,6 +369,7 @@ BENCH_s_G_pct = bench["s_G"]
 BENCH_f_IG_pct, BENCH_f_GC_pct, BENCH_f_GT_pct = bench["f_IG"], bench["f_GC"], bench["f_GT"]
 BENCH_phi = bench["phi"]
 BENCH_lam_M, BENCH_lam_L = bench["lam_M"], bench["lam_L"]
+BENCH_kM_pct = bench.get("kM", DEFAULT_BENCH["kM"])  # % of K owned by middle income
 BENCH_htm_pct = bench["htm"]
 
 
@@ -415,6 +422,8 @@ def benchmark_dialog():
                             0.05, 0.85, bench["lam_M"], 0.05, key=k("lam_M"))
         lam_L_b = c2.slider(L("E2. Low-income share, λᴸ", "E2. 저소득 가계의 비중, λᴸ"),
                             0.05, 0.85, bench["lam_L"], 0.05, key=k("lam_L"))
+        kM_b = st.slider(L("E3. Middle-income share of capital (%)", "E3. 중간소득 가계의 자본 지분 (%)"),
+                         0.0, 90.0, float(bench.get("kM", DEFAULT_BENCH["kM"])), 5.0, key=k("kM"))
         theta_G_b = st.slider(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"),
                               0.00, 0.20, bench["theta_G"], 0.01, key=k("theta_G"))
     tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
@@ -435,7 +444,7 @@ def benchmark_dialog():
             f_L=100 * f_L / tax_sum,
             theta_G=theta_G_b, s_G=s_G_b, f_IG=100 * f_IG / comp_sum,
             f_GC=100 * f_GC / comp_sum, f_GT=100 * f_GT / comp_sum, phi=phi_b, lam_M=lam_M_b,
-            lam_L=lam_L_b, htm=htm_b)
+            lam_L=lam_L_b, htm=htm_b, kM=kM_b)
         reset_to_benchmark()
     if b2.button(L("Restore the default benchmark", "기본 기준 경제로 복원"), use_container_width=True):
         st.session_state.pop("bench", None)
@@ -517,14 +526,14 @@ f_GT_pct = 100.0 * in_GT / comp_total
 TAX_HELP = L("Each tax raises this share of government spending G every year. The labor "
              "tax falls on wages: high-income households pay τⁿ, middle-income households "
              "τⁿᴹ = h·τⁿ, with h set below, and low-income households pay none. The capital "
-             "tax τᵏ falls on rental income from capital R·K, which only high-income households "
-             "own. The consumption tax τᶜ falls on everyone's consumption. The lump-sum tax T "
+             "tax τᵏ falls on rental income from capital R·K, owned by high- and middle-income "
+             "households (item E3). The consumption tax τᶜ falls on everyone's consumption. The lump-sum tax T "
              "is the same amount per person, paid by every household whatever it earns or "
              "buys, so it changes no one's reward for working or saving.",
              "각 세금은 매년 정부지출 G 중 이 비중만큼을 거둡니다. 노동소득세는 임금에 부과되며, "
              "고소득 가계는 τⁿ, 중간소득 가계는 τⁿᴹ = h·τⁿ를 내고(h는 아래에서 정함), 저소득 "
-             "가계는 내지 않습니다. 자본소득세 τᵏ는 자본의 임대소득 R·K에 부과되며, 자본은 고소득 "
-             "가계만 소유합니다. 소비세 τᶜ는 모든 가계의 소비에 부과됩니다. 정액세 T는 소득이나 "
+             "가계는 내지 않습니다. 자본소득세 τᵏ는 자본의 임대소득 R·K에 부과되며, 자본은 고소득과 "
+             "중간소득 가계가 소유합니다(항목 E3). 소비세 τᶜ는 모든 가계의 소비에 부과됩니다. 정액세 T는 소득이나 "
              "소비와 관계없이 모든 가계가 1인당 같은 금액을 내므로, 누구의 노동이나 저축의 보상도 "
              "바꾸지 않습니다.")
 st.sidebar.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
@@ -650,9 +659,11 @@ phi = exo_box.slider(
 )
 
 # E. Household types ----------------------------------------------------------
-E_HELP = L("Three household types. **High income** (share λᴴ = 1 − λᴹ − λᴸ) own all the "
-           "capital and save; they pay the capital tax and the labor tax τⁿ and get no cash "
-           "transfer. **Middle income** (λᴹ) own no capital and spend all their income each "
+E_HELP = L("Three household types. **High income** (share λᴴ = 1 − λᴹ − λᴸ) own the rest "
+           "of the capital and decide all saving; they pay the capital tax and the labor tax "
+           "τⁿ and get no cash transfer. **Middle income** (λᴹ) own a fixed share of the "
+           "capital (item E3) and receive its net payout, after the capital tax and "
+           "reinvestment, but do not save on their own: they spend all their income each "
            "year; they pay the labor tax h·τⁿ and get no cash transfer. **Low income** (λᴸ) "
            "also spend all their income; they pay no labor tax and receive all of the cash "
            "transfer Gᵀ. High- and middle-income households work in the primary labor market "
@@ -660,10 +671,11 @@ E_HELP = L("Three household types. **High income** (share λᴴ = 1 − λᴹ �
            "market (wᴸ < wᴹ). Everyone pays the consumption and lump-sum taxes and benefits "
            "from Gᶜ. Changing the shares also changes the wages, since each type's wage falls "
            "as more people supply its kind of labor.",
-           "세 가지 가계 유형이 있습니다. **고소득 가계**(비중 λᴴ = 1 − λᴹ − λᴸ)는 자본을 모두 "
-           "소유하고 저축하며, 자본소득세와 노동소득세 τⁿ를 내고 현금이전을 받지 않습니다. "
-           "**중간소득 가계**(λᴹ)는 자본이 없고 매년 소득을 모두 지출하며, 노동소득세 h·τⁿ를 내고 "
-           "현금이전을 받지 않습니다. **저소득 가계**(λᴸ)도 소득을 모두 지출하며, 노동소득세를 "
+           "세 가지 가계 유형이 있습니다. **고소득 가계**(비중 λᴴ = 1 − λᴹ − λᴸ)는 나머지 자본을 "
+           "소유하고 모든 저축을 결정하며, 자본소득세와 노동소득세 τⁿ를 내고 현금이전을 받지 "
+           "않습니다. **중간소득 가계**(λᴹ)는 자본의 고정된 지분(항목 E3)을 소유하여 자본소득세와 "
+           "재투자를 뺀 순배당을 받지만 스스로 저축하지는 않고, 매년 소득을 모두 지출하며, 노동소득세 "
+           "h·τⁿ를 내고 현금이전을 받지 않습니다. **저소득 가계**(λᴸ)도 소득을 모두 지출하며, 노동소득세를 "
            "내지 않고 현금이전 Gᵀ를 모두 받습니다. 고소득과 중간소득 가계는 1차 노동시장에서 두 "
            "숙련 유형으로 일하고(wᴴ > wᴹ), 저소득 가계는 분리된 2차 노동시장에서 일합니다(wᴸ < wᴹ). "
            "모두 소비세와 정액세를 내고 Gᶜ의 혜택을 받습니다. 비중을 바꾸면 임금도 바뀝니다. 같은 "
@@ -677,6 +689,22 @@ lam_L = lam_c2.slider(L("**E2. Low-income share, λᴸ**", "**E2. 저소득 비�
                       key=wkey("lam_L"))
 exo_box.caption(L(f"High-income share λᴴ = 1 − λᴹ − λᴸ = {1 - lam_M - lam_L:.2f}",
                   f"고소득 비중 λᴴ = 1 − λᴹ − λᴸ = {1 - lam_M - lam_L:.2f}"))
+kM_pct = exo_box.slider(
+    L("**E3. Middle-income share of capital (%)**", "**E3. 중간소득 가계의 자본 지분 (%)**"),
+    0.0, 90.0, float(dflt("kM_pct", BENCH_kM_pct)), 5.0,
+    help=L("The share of private capital owned by middle-income households; high-income "
+           "households own the rest, and low-income households none. Middle-income "
+           "households hold their share passively, like a pension or fund account: each "
+           "year they receive their share of the capital's after-tax rental income less "
+           "the investment needed to keep and grow it, and spend it. High-income households "
+           "decide how much to invest. The default, 35%, reflects Korea, where the top 20% "
+           "hold about 60–65% of net wealth.",
+           "민간자본 중 중간소득 가계가 소유하는 비중입니다. 나머지는 고소득 가계가 소유하고, "
+           "저소득 가계는 소유하지 않습니다. 중간소득 가계는 연금이나 펀드 계좌처럼 지분을 "
+           "수동적으로 보유합니다. 매년 자본의 세후 임대소득에서 자본을 유지하고 늘리는 데 필요한 "
+           "투자를 뺀 것 중 자기 지분을 받아 소비합니다. 얼마나 투자할지는 고소득 가계가 정합니다. "
+           "기본값 35%는 상위 20%가 순자산의 약 60~65%를 보유하는 한국을 반영합니다."),
+    key=wkey("kM_pct"))
 
 # F. theta_G -----------------------------------------------------------------
 theta_G = exo_box.slider(
@@ -700,7 +728,7 @@ current = dict(tax_mix_v=tax_mix_v, theta_G=theta_G,
                s_G_new_pct=s_G_new_pct, dG_pct=dG_pct, permanent=permanent,
                duration_years=duration_years, f_IG_pct=f_IG_pct, f_GC_pct=f_GC_pct,
                f_GT_pct=f_GT_pct, dX_pct=dX_pct, phi=phi, lam_M=lam_M, lam_L=lam_L,
-               htm_pct=htm_pct)
+               htm_pct=htm_pct, kM_pct=kM_pct)
 if run_clicked or "applied" not in st.session_state:
     st.session_state["applied"] = current
 applied = st.session_state["applied"]
@@ -708,7 +736,8 @@ if applied != current:
     run_note.warning(L("Settings changed. Click **▶ Run** to update the results.",
                        "설정이 바뀌었습니다. 결과를 갱신하려면 **▶ 실행**을 누르세요."))
 (tax_mix_v, theta_G, s_G_new_pct, dG_pct, permanent, duration_years,
- f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam_M, lam_L, htm_pct) = (applied[k] for k in current)
+ f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam_M, lam_L, htm_pct, kM_pct) = (
+    applied[k] for k in current)
 
 # --------------------------------------------------------------------------
 # Solve the model
@@ -724,7 +753,9 @@ f_IG_v, f_GC_v, f_GT_v = f_IG_pct / 100.0, f_GC_pct / 100.0, f_GT_pct / 100.0
 phi_v = phi
 lam_M_v, lam_L_v = lam_M, lam_L
 htm_v = htm_pct / 100.0
+kM_v = kM_pct / 100.0
 BENCH_htm = BENCH_htm_pct / 100.0
+BENCH_kM = BENCH_kM_pct / 100.0
 # G/Y = A1 + C1: the current economy of Sections S1 and S2, and the end point of
 # Section S3's experiment, which starts from A1.
 s_G_up_v = s_G_new_v + dG_pct / 100.0
@@ -763,18 +794,19 @@ BENCH_tax_mix = (BENCH_f_K_pct / 100.0, BENCH_f_N_pct / 100.0, BENCH_f_C_pct / 1
 # makes the default benchmark's GDP ₩3,000 trillion, and leaves every ratio unchanged.
 @st.cache_data(show_spinner=False)
 def benchmark_calibration(theta_N, delta, r, s_G, f_IG, f_GC, f_GT, tax_mix, N_target,
-                           phi, lam_M, lam_L, theta_G, htm):
+                           phi, lam_M, lam_L, theta_G, htm, kM):
     """(K̄ᴳ, Ā, theta_L, theta_N2, alpha_H) for the fixed benchmark. Every input is a
     benchmark constant, so the result is identical for all users and all reruns; the
     calibration is the app's slowest step, so it is computed once per server."""
-    kw = dict(s_GC=s_G * f_GC, phi=phi, lam_M=lam_M, lam_L=lam_L, htm_share=htm, sigma=SIGMA)
+    kw = dict(s_GC=s_G * f_GC, phi=phi, lam_M=lam_M, lam_L=lam_L, htm_share=htm, sigma=SIGMA,
+              kshare_M=kM)
 
     def calibrated_ss(A, theta_G_):
         th_L, th_2, a_H = calibrate(theta_N, delta, r, A, theta_G_, s_G * f_IG, s_G * f_GT,
                                     tax_mix, N_target, WAGE_M_TO_H, WAGE_L_TO_M, **kw)
         ss = steady_state_for_policy(theta_N, th_2, delta, r, A, theta_G_, s_G, f_IG, f_GT,
                                      th_L, tax_mix, a_H, f_GC=f_GC, phi=phi, lam_M=lam_M,
-                                     lam_L=lam_L, htm_share=htm, sigma=SIGMA)
+                                     lam_L=lam_L, htm_share=htm, sigma=SIGMA, kshare_M=kM)
         return ss, (th_L, th_2, a_H)
 
     # At given hours, Y is proportional to A^(1/(1 − θK − θG)), so each step rescales
@@ -793,18 +825,19 @@ KG_ref, A_bar, theta_L_bench, theta_N2_bench, alpha_H_bench = benchmark_calibrat
     theta_N, delta_pct / 100.0, BENCH_r_pct / 100.0, P["s_G"] / 100.0, P["f_IG"] / 100.0,
     P["f_GC"] / 100.0, P["f_GT"] / 100.0,
     (P["f_K"] / 100.0, P["f_N"] / 100.0, P["f_C"] / 100.0, P["f_L"] / 100.0),
-    N_target_pct / 100.0, P["phi"], P["lam_M"], P["lam_L"], P["theta_G"], P["htm"] / 100.0)
+    N_target_pct / 100.0, P["phi"], P["lam_M"], P["lam_L"], P["theta_G"], P["htm"] / 100.0,
+    P["kM"] / 100.0)
 A_bench = A_bar * KG_ref ** -BENCH_theta_G
 A_v = A_bar * KG_ref ** -theta_G_v
 
 
-def ss_policy(A, theta_G, s_G, f, tax_mix, phi, lam_M, lam_L, htm):
+def ss_policy(A, theta_G, s_G, f, tax_mix, phi, lam_M, lam_L, htm, kM):
     """Steady state at G/Y = s_G with composition f = (f_IG, f_GC, f_GT), using the
     benchmark's calibrated preferences and technology."""
     return steady_state_for_policy(theta_N_v, theta_N2_bench, delta_v, r_v, A, theta_G, s_G,
                                    f[0], f[2], theta_L_bench, tax_mix, alpha_H_bench,
                                    f_GC=f[1], phi=phi, lam_M=lam_M, lam_L=lam_L,
-                                   htm_share=htm, sigma=SIGMA)
+                                   htm_share=htm, sigma=SIGMA, kshare_M=kM)
 
 
 error = None
@@ -890,8 +923,8 @@ FAILURE_ECONOMICS = [
        "is what is left of the economy's private consumption after middle- and low-income "
        "households consume. Here their effective consumption, Cᴴ + φ·Gᶜ, is so large "
        "relative to their after-tax wage that they would want more leisure than all of "
-       "their time, that is, negative hours. Several forces push this way: they own all "
-       "the capital, so the smaller their share λᴴ the richer each of them is (a strong "
+       "their time, that is, negative hours. Several forces push this way: they own most "
+       "of the capital, so the smaller their share λᴴ the richer each of them is (a strong "
        "income effect); high labor and consumption taxes cut what an hour of work buys; "
        "and a high φ makes in-kind transfer count as their own consumption. Hours cannot "
        "be negative, so no equilibrium exists.",
@@ -899,7 +932,7 @@ FAILURE_ECONOMICS = [
        "정합니다: θ_L·(Cᴴ + φ·Gᶜ)/(1 − Nᴴ) = (1−τⁿ)·wᴴ/(1+τᶜ). 이들의 소비 Cᴴ는 경제의 민간소비에서 "
        "중간소득과 저소득 가계가 소비하고 남은 것입니다. 여기서는 이들의 실효 소비 Cᴴ + φ·Gᶜ가 "
        "세후 임금에 비해 너무 커서, 주어진 시간 전부보다 많은 여가, 즉 음의 노동시간을 원합니다. "
-       "여러 힘이 이 방향으로 작용합니다. 이들은 자본을 모두 소유하므로 비중 λᴴ가 작을수록 각자가 "
+       "여러 힘이 이 방향으로 작용합니다. 이들은 자본 대부분을 소유하므로 비중 λᴴ가 작을수록 각자가 "
        "더 부유하고(강한 소득효과), 높은 노동소득세와 소비세는 한 시간 노동으로 살 수 있는 것을 "
        "줄이며, 높은 φ는 현물이전을 자신의 소비처럼 여기게 합니다. 노동시간은 음수일 수 없으므로 "
        "균형이 존재하지 않습니다."),
@@ -1017,11 +1050,11 @@ def section2_experiment(**kw):
         theta_G=theta_G_v, s_G_old=s_G_new_v, s_G_new=s_G_up_v, f_IG=f_IG_v, f_GT=f_GT_v,
         theta_L=theta_L_bench, alpha_H=alpha_H_bench, financing=tax_mix_v, T_sim=200,
         f_GC=f_GC_v, phi=phi_v, lam_M=lam_M_v, lam_L=lam_L_v, f_new=f_up_v,
-        htm_share=htm_v, sigma=SIGMA, **kw)
+        htm_share=htm_v, sigma=SIGMA, kshare_M=kM_v, **kw)
 
 
 CURRENT = dict(A=A_v, theta_G=theta_G_v, tax_mix=tax_mix_v, phi=phi_v, lam_M=lam_M_v,
-               lam_L=lam_L_v, htm=htm_v)  # the current settings, for ss_policy
+               lam_L=lam_L_v, htm=htm_v, kM=kM_v)  # the current settings, for ss_policy
 try:
     # The current economy's composition after item C's change (A1 + C1, split by C3).
     f_up_v = changed_composition(s_G_new_v, f_IG_v, f_GC_v, f_GT_v)
@@ -1077,7 +1110,8 @@ ss_reverted = None
 cumulative_path = None
 try:
     ss_benchmark = ss_policy(A_bench, BENCH_theta_G, BENCH_s_G, (BENCH_f_IG, BENCH_f_GC, BENCH_f_GT),
-                             BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L, BENCH_htm)
+                             BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L, BENCH_htm,
+                             BENCH_kM)
     # The same (benchmark) calibration is used for "current settings" -- see theta_L_bench.
     # The current economy: the sidebar's settings with G/Y = A1 + C1.
     ss_current = ss_policy(s_G=s_G_up_v, f=f_up_v, **CURRENT)
@@ -1143,6 +1177,7 @@ def settings_comparison():
     add(L("D. Value of in-kind transfer, φ", "D. 현물이전의 가치, φ"), BENCH_phi, phi)
     add(L("E1. Middle-income share, λᴹ", "E1. 중간소득 가계의 비중, λᴹ"), BENCH_lam_M, lam_M)
     add(L("E2. Low-income share, λᴸ", "E2. 저소득 가계의 비중, λᴸ"), BENCH_lam_L, lam_L)
+    add(L("E3. Middle-income share of capital", "E3. 중간소득 가계의 자본 지분"), BENCH_kM_pct, kM_pct, "%", "%p")
     add(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"), BENCH_theta_G, theta_G)
 
     changes = [f"{r[0].split('. ')[0]} {r[4]}" for r in rows if r[3]]
@@ -1223,7 +1258,8 @@ st.write(L("Exact solution of the model's long-run (“great ratios”) "
            f"{BENCH_f_IG_pct:.0f}% public investment, {BENCH_f_GC_pct:.0f}% in-kind transfer and "
            f"{BENCH_f_GT_pct:.0f}% cash transfer, φ={BENCH_phi:.2f}, household shares "
            f"λᴴ/λᴹ/λᴸ = {1 - BENCH_lam_M - BENCH_lam_L:.2f}/{BENCH_lam_M:.2f}/{BENCH_lam_L:.2f}, "
-           f"middle-income labor-tax rate h={BENCH_htm_pct:.0f}% of the high-income rate; "
+           f"middle-income labor-tax rate h={BENCH_htm_pct:.0f}% of the high-income rate, "
+           f"middle-income share of capital {BENCH_kM_pct:.0f}%; "
            "θ_N=0.58, δ=10%) vs. **whatever the Control Panel is currently set to**. The "
            "default benchmark is calibrated to Korea-like data: GDP ₩3,000 trillion, "
            "government spending ₩900 trillion, C/Y = 50%, hours one third of time, "
@@ -1236,7 +1272,8 @@ st.write(L("Exact solution of the model's long-run (“great ratios”) "
            f"G/Y={BENCH_s_G_pct:.0f}%를 공공투자 {BENCH_f_IG_pct:.0f}%, 현물이전 "
            f"{BENCH_f_GC_pct:.0f}%, 현금이전 {BENCH_f_GT_pct:.0f}%로 나눔, φ={BENCH_phi:.2f}, "
            f"가계 비중 λᴴ/λᴹ/λᴸ = {1 - BENCH_lam_M - BENCH_lam_L:.2f}/{BENCH_lam_M:.2f}/"
-           f"{BENCH_lam_L:.2f}, 중간소득 가계의 노동소득세율 h=고소득 가계의 {BENCH_htm_pct:.0f}%; "
+           f"{BENCH_lam_L:.2f}, 중간소득 가계의 노동소득세율 h=고소득 가계의 {BENCH_htm_pct:.0f}%, "
+           f"중간소득 가계의 자본 지분 {BENCH_kM_pct:.0f}%; "
            "θ_N=0.58, δ=10%)와 **제어판의 현재 설정**을 비교합니다. 기본 기준 경제는 한국과 비슷한 "
            "자료에 맞추어 보정했습니다: GDP 3,000조 원, 정부지출 900조 원, C/Y = 50%, 노동시간은 "
            "시간의 3분의 1, wᴹ = ½·wᴴ, wᴸ = ½·wᴹ. 수준은 조 원 단위이며, 1인당 금액과 임금은 "
@@ -1607,28 +1644,34 @@ if not benchmark_error and cumulative_path is not None:
         + [(L(f"Labor income, total wN ({TN})", f"노동소득 합계 wN ({TN})"), perf["labor"], "#2563eb",
             perf_bench["labor"][0]),
            (L(f"Capital income per high-income household RKᴴ ({MN})", f"고소득 가계 1인당 자본소득 RKᴴ ({MN})"),
-            perf["capital_H"] * PP, "#0d9488", perf_bench["capital_H"][0] * PP)],
+            perf["capital_H"] * PP, "#0d9488", perf_bench["capital_H"][0] * PP),
+           (L(f"Capital income per middle-income household RKᴹ ({MN})", f"중간소득 가계 1인당 자본소득 RKᴹ ({MN})"),
+            perf["capital_M"] * PP, "#7c3aed", perf_bench["capital_M"][0] * PP)],
         L("Per person, in ₩ million: high-income households (left), middle-income (middle) "
           "and low-income (right). Labor income is the wage times hours; capital income is "
-          "the rental rate times the capital stock. Only high-income households own "
-          "capital, so all capital income is theirs: each owns Kᴴ = K/λᴴ. **Market income** "
+          "the rental rate times the capital stock. High- and middle-income households own "
+          "the capital: middle-income households the share k (item E3), so each owns "
+          "Kᴹ = k·K/λᴹ, and high-income households the rest, Kᴴ = (1−k)·K/λᴴ. **Market income** "
           "is labor plus capital income before taxes and without cash transfer. "
           "**Disposable income** is what each household can spend, the right-hand side of "
           "its budget constraint: for high-income households, labor income after the labor "
           "tax τⁿ plus capital income after the capital tax τᵏ; for middle-income "
-          "households, wage income after the labor tax h·τⁿ; for low-income households, "
+          "households, wage income after the labor tax h·τⁿ plus capital income after the "
+          "capital tax; for low-income households, "
           "their whole wage income (no labor tax) plus the cash transfer. All are net of "
           "the lump-sum tax T, the same for everyone, and all pay the consumption tax on what "
-          "they consume. These come from the model's exact equations along the path.",
+          "they consume. Capital owners also pay their share of investment out of it. These come from the model's exact equations along the path.",
           "1인당 금액(백만 원)이며, 고소득 가계(왼쪽), 중간소득 가계(가운데), 저소득 가계(오른쪽)"
           "입니다. 노동소득은 임금 곱하기 노동시간이고, 자본소득은 임대료율 곱하기 자본스톡입니다. "
-          "자본은 고소득 가계만 소유하므로 자본소득은 모두 이들의 몫이며, 고소득 가계 하나는 "
-          "Kᴴ = K/λᴴ를 소유합니다. **시장소득**은 세전, 현금이전 제외의 노동소득과 자본소득의 "
+"자본은 고소득과 중간소득 가계가 소유합니다. 중간소득 가계는 지분 k(항목 E3)를 가지므로 "
+          "하나가 Kᴹ = k·K/λᴹ를, 고소득 가계는 나머지를 가지므로 하나가 Kᴴ = (1−k)·K/λᴴ를 "
+          "소유합니다. **시장소득**은 세전, 현금이전 제외의 노동소득과 자본소득의 "
           "합입니다. **가처분소득**은 각 가계가 쓸 수 있는 금액, 즉 예산제약식의 우변입니다. "
           "고소득 가계는 노동소득세 τⁿ를 뺀 노동소득과 자본소득세 τᵏ를 뺀 자본소득의 합, 중간소득 "
-          "가계는 노동소득세 h·τⁿ를 뺀 임금소득, 저소득 가계는 임금소득 전부(노동소득세 없음)와 "
+          "가계는 노동소득세 h·τⁿ를 뺀 임금소득과 자본소득세를 뺀 자본소득의 합, 저소득 가계는 임금소득 전부(노동소득세 없음)와 "
           "현금이전의 합입니다. 모두 모두에게 같은 정액세 T를 뺀 값이며, 소비하는 부분에 소비세를 "
-          "냅니다. 이 값들은 경로를 따라 모형의 정확한 방정식에서 구합니다."),
+          "냅니다. 자본 소유자는 여기서 투자 중 자기 몫도 냅니다. 이 값들은 경로를 따라 모형의 "
+          "정확한 방정식에서 구합니다."),
         3)
 
     def gini_path(incomes, out):
@@ -1764,7 +1807,7 @@ if dG_pct == 0:
               "승수를 계산하려면 C1을 0보다 크거나 작게 설정하고 ▶ 실행을 누르세요."))
 
 
-def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, lam_L, htm):
+def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, lam_L, htm, kM):
     """S3's ΔG/Y experiment in one economy: G/Y from s_G changed by item C1. Returns
     (ss_old, ss_new, path); path is None when the saddle path cannot be solved."""
     f_new = changed_composition(s_G, f_IG, f_GC, f_GT)
@@ -1774,10 +1817,11 @@ def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, 
                            f_IG=f_IG, f_GT=f_GT, theta_L=theta_L_bench, alpha_H=alpha_H_bench,
                            financing=tax_mix, permanent=permanent, duration_years=duration_years,
                            T_sim=200, f_GC=f_GC, phi=phi, lam_M=lam_M, lam_L=lam_L, f_new=f_new,
-                           htm_share=htm, sigma=SIGMA)
+                           htm_share=htm, sigma=SIGMA, kshare_M=kM)
         return e.ss_old, e.ss_new, e.path
     except RuntimeError:  # the saddle path only: the steady states are still fine
-        kw = dict(A=A, theta_G=theta_G, tax_mix=tax_mix, phi=phi, lam_M=lam_M, lam_L=lam_L, htm=htm)
+        kw = dict(A=A, theta_G=theta_G, tax_mix=tax_mix, phi=phi, lam_M=lam_M, lam_L=lam_L, htm=htm,
+                  kM=kM)
         return (ss_policy(s_G=s_G, f=(f_IG, f_GC, f_GT), **kw),
                 ss_policy(s_G=s_G + dG_pct / 100.0, f=f_new, **kw), None)
 
@@ -1820,7 +1864,7 @@ def multipliers(ss0, ss1, pth):
 try:
     exp_A = spending_experiment(A_bench, BENCH_theta_G, BENCH_s_G, BENCH_f_IG, BENCH_f_GC,
                                 BENCH_f_GT, BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L,
-                                BENCH_htm)
+                                BENCH_htm, BENCH_kM)
 except Exception as exc:  # noqa: BLE001 -- the benchmark's own steady state is infeasible
     exp_A = None
     st.error(L("Could not compute the benchmark's multipliers: ", "기준 경제의 승수를 계산할 수 없습니다: ")
@@ -1960,8 +2004,9 @@ METHOD_KO = """
   C+φ·Gᶜ를 통해 평가), 현금이전 Gᵀ(저소득 가계에 지급되는 이전)로 나뉩니다. 세 비중은 백분율로
   입력하며, 합이 100%가 아니면 비례적으로 조정됩니다. Iᴳ와 Gᶜ는 산출량을 사용하고(Y=C+I+Iᴳ+Gᶜ), Gᵀ는
   소득을 가계로 옮길 뿐입니다.
-- **가계 유형(항목 E)**: 고소득 가계(비중 λᴴ = 1 − λᴹ − λᴸ; 자본 소유, 저축, 자본소득세와 τⁿ의
-  노동소득세, 현금이전 없음), 중간소득 가계(λᴹ; 자본 없음, 저축 없음, h·τⁿ의 노동소득세, 현금이전 없음),
+- **가계 유형(항목 E)**: 고소득 가계(비중 λᴴ = 1 − λᴹ − λᴸ; 자본의 나머지 소유, 저축 결정, 자본소득세와
+  τⁿ의 노동소득세, 현금이전 없음), 중간소득 가계(λᴹ; 자본의 고정 지분(항목 E3, 기본값 35%)을 수동적으로
+  보유하여 순배당을 받음, 스스로 저축하지 않음, 자본소득세와 h·τⁿ의 노동소득세, 현금이전 없음),
   저소득 가계(λᴸ; 자본 없음, 저축 없음, 노동소득세 없음, 현금이전 Gᵀ 전부)입니다. 모두 소비세와 정액세를
   내고 Gᶜ의 혜택을 받습니다. 이행경로는 정상상태 주위에서 *수치적으로* 선형화합니다.
 - **단위**: 수준은 조 원, 1인당 금액과 임금은 인구 5,170만 명 기준 1인당 백만 원입니다.
@@ -2026,9 +2071,11 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   through C+φ·Gᶜ), and cash transfer Gᵀ (paid to low-income households). The three
   shares are typed in as percentages; if they don't add up to 100% they are rescaled
   proportionally. Iᴳ and Gᶜ use up output (Y=C+I+Iᴳ+Gᶜ); Gᵀ only moves income.
-- **Household types (item E)**: high income (share λᴴ = 1 − λᴹ − λᴸ; own the capital,
-  save, pay the capital tax and the labor tax at τⁿ, no cash transfer), middle income
-  (λᴹ; no capital, no saving, labor tax at h·τⁿ, no cash transfer) and low income (λᴸ;
+- **Household types (item E)**: high income (share λᴴ = 1 − λᴹ − λᴸ; own the rest of the
+  capital, decide all saving, pay the capital tax and the labor tax at τⁿ, no cash
+  transfer), middle income (λᴹ; hold a fixed share of the capital passively, item E3,
+  35% by default, and receive its net payout; do not save on their own; pay the capital
+  tax and the labor tax at h·τⁿ; no cash transfer) and low income (λᴸ;
   no capital, no saving, no labor tax, all of the cash transfer Gᵀ). Everyone pays the
   consumption tax and the lump-sum tax and benefits from Gᶜ. Transition paths are
   linearized *numerically* around the steady state.
