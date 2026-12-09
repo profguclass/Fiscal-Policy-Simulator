@@ -749,3 +749,237 @@ def render(ko=False):
             r"있습니다. 이행경로는 모든 $t\ge0$에 대해 A.2~A.6의 모든 조건을 만족하고, $t\to\infty$일 때 "
             r"새 정상상태로 수렴합니다."
         ))
+
+    st.subheader(T("A.8 Every number in the default benchmark", "A.8 기본 기준 경제의 모든 수치"))
+    st.markdown(T(
+        """
+    The table lists every parameter of the default benchmark: its value, the Control Panel
+    item that sets it (if any), and where the value comes from. **Set by you** means it is
+    a policy or household setting you can change on the panel; the ⚙ Benchmark dialog
+    changes the benchmark's own value. **Calibrated** means the app solves for it so the
+    benchmark hits the targets in A.7; it is then held fixed in every other setting, so
+    that a change you make shows up as a real change in hours, wages or output instead of
+    being undone by recalibration. **Fixed** means it is chosen once from outside evidence.
+    """,
+        """
+    아래 표는 기본 기준 경제의 모든 모수를 그 값, 그것을 정하는 제어판 항목(있으면), 그리고 값의
+    근거와 함께 보여 줍니다. **사용자 설정**은 제어판에서 바꿀 수 있는 정책 또는 가계 설정이며,
+    ⚙ 기준 경제 대화상자는 기준 경제 자체의 값을 바꿉니다. **보정**은 기준 경제가 A.7의 목표를
+    맞추도록 앱이 풀어서 구하는 값이며, 그 뒤 다른 모든 설정에서 고정됩니다. 그래야 사용자가 바꾼
+    설정이 재보정으로 상쇄되지 않고 노동시간, 임금, 산출량의 실제 변화로 나타납니다. **고정**은
+    외부 근거에서 한 번 정한 값입니다.
+    """))
+    st.markdown(T(
+        r"""
+| Symbol | Value | Item | Kind | Meaning and source |
+|---|---|---|---|---|
+| $G/Y$ | 30% | A1 | Set by you | Government spending as a share of output; Korea's general-government spending is about 30% of GDP |
+| $f^{IG}, f^{GC}, f^{GT}$ | 20 / 60 / 20% | A2 | Set by you | Composition of $G$: public investment, in-kind transfer, cash transfer |
+| $g$ | 20% | A3 | Set by you | Share of the cash transfer paid to middle-income households |
+| $f^N, f^K, f^C, f^L$ | 50 / 30 / 20 / 0% | B1 | Set by you | Shares of $G$ raised by the labor, capital, consumption and lump-sum taxes |
+| $h$ | 50% | B2 | Set by you | Middle-income labor-tax rate as a share of $\tau^N$ |
+| $h^L$ | 20% | B3 | Set by you | Low-income labor-tax rate as a share of $\tau^N$ (about 8% of wages) |
+| $\theta_G$ | 0.10 | F | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
+| $\phi$ | 0.5 | D | Set by you | Goods value of one unit of in-kind transfer to households |
+| $\lambda^M, \lambda^L$ | 0.5, 0.3 | E1, E2 | Set by you | Population shares; $\lambda^H = 0.2$ (top 20%, middle 50%, bottom 30%) |
+| $k$ | 30% | E3 | Set by you | Middle-income share of private capital; the top 20% hold about 70% |
+| $\theta_N = \theta_1+\theta_2$ | 0.58 | — | Fixed | Labor's share of output (Korea's adjusted labor share) |
+| $\theta_K$ | 0.42 | — | Fixed | Private capital's share of output, $1-\theta_N$ |
+| $\sigma$ | 1.4 | — | Fixed | Elasticity of substitution between high- and middle-income labor (Katz–Murphy) |
+| $\delta$ | 0.10 | — | Fixed | Depreciation rate plus trend growth (A.7) |
+| $\theta_L$ | 1.231 | — | Calibrated | Leisure weight; gives total hours $N = 1/3$ |
+| $\theta_1,\ \theta_2$ | 0.520, 0.060 | — | Calibrated | Output shares of the primary and secondary labor markets; give $w^L = \tfrac12 w^M$ |
+| $\alpha$ | 0.497 | — | Calibrated | Weight of high-income labor in the primary market; gives $w^M = \tfrac12 w^H$ |
+| $r$ | 2.69% | — | Calibrated | Real interest rate; gives $C/Y = 50\%$. Then $\beta = 1/(1+r) = 0.974$ |
+| $\bar A$ | 229.2 | — | Calibrated | Total factor productivity; gives $Y = ₩3{,}000$ trillion |
+| $\bar K^G$ | ₩900 trillion | — | Calibrated | Reference public capital, half the benchmark's $K^G$ |
+""",
+        r"""
+| 기호 | 값 | 항목 | 종류 | 의미와 근거 |
+|---|---|---|---|---|
+| $G/Y$ | 30% | A1 | 사용자 설정 | 산출량 대비 정부지출; 한국 일반정부 지출은 GDP의 약 30% |
+| $f^{IG}, f^{GC}, f^{GT}$ | 20 / 60 / 20% | A2 | 사용자 설정 | $G$의 구성: 공공투자, 현물이전, 현금이전 |
+| $g$ | 20% | A3 | 사용자 설정 | 현금이전 중 중간소득 가계에 지급되는 비중 |
+| $f^N, f^K, f^C, f^L$ | 50 / 30 / 20 / 0% | B1 | 사용자 설정 | 노동소득세, 자본소득세, 소비세, 정액세가 거두는 $G$의 비중 |
+| $h$ | 50% | B2 | 사용자 설정 | $\tau^N$ 대비 중간소득 가계의 노동소득세율 |
+| $h^L$ | 20% | B3 | 사용자 설정 | $\tau^N$ 대비 저소득 가계의 노동소득세율(임금의 약 8%) |
+| $\theta_G$ | 0.10 | F | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
+| $\phi$ | 0.5 | D | 사용자 설정 | 가계가 현물이전 한 단위를 재화로 평가하는 가치 |
+| $\lambda^M, \lambda^L$ | 0.5, 0.3 | E1, E2 | 사용자 설정 | 인구 비중; $\lambda^H = 0.2$(상위 20%, 중간 50%, 하위 30%) |
+| $k$ | 30% | E3 | 사용자 설정 | 민간자본 중 중간소득 가계의 지분; 상위 20%가 약 70% 보유 |
+| $\theta_N = \theta_1+\theta_2$ | 0.58 | — | 고정 | 산출량 중 노동의 몫(한국의 조정 노동소득분배율) |
+| $\theta_K$ | 0.42 | — | 고정 | 산출량 중 민간자본의 몫, $1-\theta_N$ |
+| $\sigma$ | 1.4 | — | 고정 | 고소득과 중간소득 노동 사이의 대체탄력성(Katz–Murphy) |
+| $\delta$ | 0.10 | — | 고정 | 감가상각률과 추세 성장률의 합(A.7) |
+| $\theta_L$ | 1.231 | — | 보정 | 여가 가중치; 총노동시간 $N = 1/3$을 맞춤 |
+| $\theta_1,\ \theta_2$ | 0.520, 0.060 | — | 보정 | 1차, 2차 노동시장의 산출 몫; $w^L = \tfrac12 w^M$을 맞춤 |
+| $\alpha$ | 0.497 | — | 보정 | 1차 시장에서 고소득 노동의 가중치; $w^M = \tfrac12 w^H$를 맞춤 |
+| $r$ | 2.69% | — | 보정 | 실질이자율; $C/Y = 50\%$를 맞춤. 이때 $\beta = 1/(1+r) = 0.974$ |
+| $\bar A$ | 229.2 | — | 보정 | 총요소생산성; $Y = 3{,}000$조 원을 맞춤 |
+| $\bar K^G$ | 900조 원 | — | 보정 | 공공자본의 기준량, 기준 경제 $K^G$의 절반 |
+"""))
+    st.markdown(T(
+        """
+    The resulting benchmark: private capital ₩7,800 trillion (2.6 times output), public
+    capital ₩1,800 trillion, private investment ₩780 trillion, consumption ₩1,500 trillion.
+    The tax rates that balance the budget are τᵏ = 21.4% on rental income, τⁿ = 39.2% on
+    high-income wages (19.6% middle, 7.8% low) and τᶜ = 12.0% on consumption. Hours per
+    person are 0.35 for high-income, 0.38 for middle-income and 0.25 for low-income
+    households.
+    """,
+        """
+    그 결과 기준 경제는 민간자본 7,800조 원(산출량의 2.6배), 공공자본 1,800조 원, 민간투자 780조 원,
+    소비 1,500조 원입니다. 예산을 맞추는 세율은 임대소득에 대한 τᵏ = 21.4%, 고소득 가계 임금에 대한
+    τⁿ = 39.2%(중간소득 19.6%, 저소득 7.8%), 소비에 대한 τᶜ = 12.0%입니다. 1인당 노동시간은 고소득
+    가계 0.35, 중간소득 가계 0.38, 저소득 가계 0.25입니다.
+    """))
+    with st.container(border=True):
+        st.markdown(IN_SYMBOLS)
+        st.markdown(T(r"How the real interest rate follows from $C/Y$: investment is what is left of output,",
+                      r"$C/Y$에서 실질이자율이 정해지는 방법: 투자는 산출량에서 남는 부분이며,"))
+        st.latex(r"\frac{I}{Y} = 1 - \frac{C}{Y} - \frac{G}{Y}\big(f^{IG}+f^{GC}\big) = 1-0.5-0.30\times0.8 = 0.26,")
+        st.latex(r"\frac{I}{Y} = \delta\,\frac{K}{Y} = \frac{\delta\,(1-\tau^K)\,\theta_K}{r+\delta}"
+                 r"\quad\Longrightarrow\quad r = \frac{\delta\,(1-\tau^K)\,\theta_K}{I/Y} - \delta"
+                 r" = \frac{0.10\times0.330}{0.26} - 0.10 = 2.69\%,")
+        st.markdown(T(r"with $(1-\tau^K)\theta_K = \theta_K - f^K\,G/Y = 0.42 - 0.09 = 0.33$. "
+                      r"The CES aggregator uses $\rho = (\sigma-1)/\sigma = 0.286$.",
+                      r"여기서 $(1-\tau^K)\theta_K = \theta_K - f^K\,G/Y = 0.42 - 0.09 = 0.33$입니다. "
+                      r"CES 결합식은 $\rho = (\sigma-1)/\sigma = 0.286$을 씁니다."))
+
+    st.subheader(T("A.9 How the app solves the model", "A.9 앱이 모형을 푸는 방법"))
+    st.markdown(T(
+        """
+    **The steady state.** For any setting on the panel, the app finds the steady state by
+    Newton's method: it guesses the hours of the three types and the labor-tax rate
+    (the other tax rates and the capital stock follow from A.7), and corrects the guess
+    until every condition of A.2–A.6 holds with all variables constant, to about 13 decimal places. If no guess works, because a
+    tax rate would have to reach 100% or some household would have nothing to consume,
+    the page says no equilibrium exists and explains why.
+
+    **Which economies are compared.** Section S1 compares two steady states: **(A) the
+    benchmark** and **(B) the current settings** of the panel, with the calibrated numbers
+    of A.8 the same in both. Sections S2 and S3 then apply the change in item C to an
+    economy. Items C1 to C3 say how much G/Y changes, for how long, and how the change is
+    split across Iᴳ, Gᶜ and Gᵀ (left at zero, it is split like item A2). A temporary change
+    lasts the chosen number of years and then G/Y returns to item A1; every other setting
+    is treated as permanent, because nothing in the model makes a tax mix or a population
+    share revert.
+
+    **The path.** Along the transition, every condition holds every year, but the system
+    is too large to solve exactly year by year. The app instead takes the first-order
+    (log-linear) approximation of every condition around the destination steady state,
+    computed numerically by nudging each variable up and down by a millionth. Private
+    capital is the slow-moving state, high-income consumption the forward-looking choice,
+    and the three spending parts are the forcing. Public capital follows its own law of
+    motion given public investment. The approximation gives a linear system with one
+    stable and one unstable root; the app picks the unique path that starts from the
+    old capital stock and stays on the stable branch (the saddle path), so the island
+    converges. Every other variable, such as hours, wages, the tax rates and each
+    household's income, is then read off this path. If the stable root is missing, at
+    extreme tax rates, the page still shows the exact steady-state comparisons and
+    long-run multipliers but skips the paths and impact multipliers.
+    """,
+        """
+    **정상상태.** 제어판의 어떤 설정이든 앱은 뉴턴 방법으로 정상상태를 찾습니다. 세 유형의
+    노동시간과 노동소득세율을 추측하고(다른 세율과 자본스톡은 A.7에서 바로 나옴), 모든 변수가 일정할 때 A.2~A.6의 모든 조건이 소수점
+    약 13자리까지 성립할 때까지 추측을 고칩니다. 세율이 100%에 이르러야 하거나 어떤 가계에 소비할
+    것이 남지 않아 어떤 추측도 통하지 않으면, 페이지는 균형이 존재하지 않는다고 알리고 그 이유를
+    설명합니다.
+
+    **어떤 경제를 비교하는가.** S1은 두 정상상태, 즉 **(A) 기준 경제**와 제어판의 **(B) 현재
+    설정**을 비교하며, 둘 다 A.8의 보정값이 같습니다. 이어서 S2와 S3은 항목 C의 변화를 경제에
+    적용합니다. 항목 C1~C3은 G/Y가 얼마나, 얼마 동안 변하는지, 그리고 그 변화를 Iᴳ, Gᶜ, Gᵀ에
+    어떻게 나누는지(모두 0이면 항목 A2처럼 나눔)를 정합니다. 일시적 변화는 정한 연수 동안 지속된 뒤
+    G/Y가 항목 A1로 돌아갑니다. 다른 모든 설정은 영구적인 것으로 다룹니다. 모형 안에는 세수 구성이나
+    인구 비중을 되돌릴 장치가 없기 때문입니다.
+
+    **경로.** 이행경로에서는 모든 조건이 매년 성립하지만, 체계가 너무 커서 해마다 정확히 풀 수는
+    없습니다. 대신 앱은 도착 정상상태 주위에서 모든 조건의 1차(로그선형) 근사를 구하는데, 각 변수를
+    100만분의 1만큼 올리고 내려서 수치적으로 계산합니다. 민간자본은 천천히 움직이는 상태변수,
+    고소득 가계의 소비는 앞을 내다보는 선택변수, 세 지출 부분은 외생적 충격입니다. 공공자본은
+    공공투자가 주어지면 자기 운동법칙을 따릅니다. 이 근사는 안정근 하나와 불안정근 하나를 갖는
+    선형체계를 줍니다. 앱은 옛 자본스톡에서 출발해 안정 가지에 머무는 유일한 경로(안장경로)를
+    골라 섬이 수렴하게 합니다. 노동시간, 임금, 세율, 각 가계의 소득 같은 다른 모든 변수는 이
+    경로에서 읽어 냅니다. 극단적인 세율에서 안정근이 없으면, 페이지는 정확한 정상상태 비교와 장기
+    승수는 그대로 보여 주고 경로와 충격 승수만 생략합니다.
+    """))
+    with st.container(border=True):
+        st.markdown(IN_SYMBOLS)
+        st.markdown(T(r"With hats for log-deviations from the destination steady state, "
+                      r"$\hat k_t = \ln(K_t/K)$, $\hat c_t$ for high-income consumption and "
+                      r"$u_t = (\Delta I^G_t, \Delta G^C_t, \Delta G^T_t)/G$:",
+                      r"도착 정상상태로부터의 로그편차를 모자로 쓰면, $\hat k_t = \ln(K_t/K)$, "
+                      r"$\hat c_t$는 고소득 가계의 소비, $u_t = (\Delta I^G_t, \Delta G^C_t, \Delta G^T_t)/G$일 때:"))
+        st.latex(r"\hat k_{t+1} = \Phi_{kk}\hat k_t + \Phi_{kc}\hat c_t + \Phi_{ku}\cdot u_t + \Phi_{kg}\,\widehat{kg}_t,"
+                 r"\qquad \widehat{kg}_{t+1} = (1-\delta)\,\widehat{kg}_t + \delta\,\frac{\Delta I^G_t}{I^G}")
+        st.latex(r"\hat c_t = a_c\,\hat c_{t+1} + a_k\,\hat k_{t+1} + a_u\cdot u_{t+1} + a_g\,\widehat{kg}_{t+1} + \dots"
+                 r"\qquad(\text{" + T("linearized Euler equation", "선형화한 오일러 방정식") + r"})")
+        st.markdown(T(r"Given $\hat k_0$ and $\widehat{kg}_0$ from the old steady state, $\hat c_0$ is "
+                      r"the unique value that keeps $(\hat k_t, \hat c_t)$ bounded (Blanchard–Kahn).",
+                      r"옛 정상상태에서 $\hat k_0$와 $\widehat{kg}_0$가 주어지면, $\hat c_0$는 "
+                      r"$(\hat k_t, \hat c_t)$가 유계로 남게 하는 유일한 값입니다(Blanchard–Kahn)."))
+
+    st.subheader(T("A.10 What the app reports", "A.10 앱이 보여 주는 것"))
+    st.markdown(T(
+        """
+    **Incomes.** Each household's **market income** is its labor income (wage times hours)
+    plus its capital income (rental rate times the machines it owns), before taxes and
+    without the cash transfer. Its **disposable income** is the right-hand side of its
+    budget in A.3 and A.4: income after the labor and capital taxes, plus the cash
+    transfer it receives, less the lump-sum tax. Amounts are per person, in ₩ million,
+    for a population of 51.7 million; levels are in ₩ trillion.
+
+    **Inequality.** The ratios yᴴ/yᴸ and yᴹ/yᴸ compare disposable income per person, and
+    Cᴴ/Cᴸ and Cᴹ/Cᴸ consumption per person. The **Gini coefficient** is computed over the
+    three groups, each with its population share and all its members at the group's
+    income: half the average absolute gap between two randomly chosen people, divided by
+    mean income. Because everyone in a group has the same income, it misses inequality
+    within each group, so it is lower than a Gini from household surveys.
+
+    **Welfare.** Welfare is measured as a **consumption equivalent**: by what percentage
+    would a household's consumption in the benchmark have to change, every year forever,
+    with its hours unchanged, to make it as happy as in the economy being compared? It is
+    shown as an index with the benchmark at 100. The long-run value compares the two
+    steady states. The accumulated value also counts the years of adjustment: it
+    discounts each year's happiness with β = 1/(1+r), adds up years 0 to 100, and holds
+    year 100 forever after. "All households" is the single percentage that, applied to
+    every type at once, gives the same population-weighted happiness.
+
+    **Multipliers.** For each variable X, Section S3 gives ΔX/ΔG, the change in X per won
+    of the change in government spending. The **long-run** multiplier compares the new
+    steady state with the starting one; the **impact** multiplier uses year 0, when the
+    change starts and capital has not moved yet. Rates, hours and other percentages
+    change in percentage points per unit of G.
+    """,
+        """
+    **소득.** 각 가계의 **시장소득**은 세전, 현금이전 제외의 노동소득(임금 곱하기 노동시간)과
+    자본소득(임대료율 곱하기 소유한 기계)의 합입니다. **가처분소득**은 A.3과 A.4의 예산제약식 우변,
+    즉 노동소득세와 자본소득세를 뺀 소득에 받는 현금이전을 더하고 정액세를 뺀 값입니다. 금액은 인구
+    5,170만 명 기준 1인당 백만 원이며, 수준은 조 원입니다.
+
+    **불평등.** 비율 yᴴ/yᴸ와 yᴹ/yᴸ는 1인당 가처분소득을, Cᴴ/Cᴸ와 Cᴹ/Cᴸ는 1인당 소비를 비교합니다.
+    **지니계수**는 세 집단에 대해 계산하며, 각 집단은 자기 인구 비중을 갖고 구성원 모두가 집단의
+    소득을 갖습니다. 무작위로 고른 두 사람 사이 소득 격차의 절댓값 평균의 절반을 평균소득으로 나눈
+    값입니다. 집단 안의 모든 사람이 같은 소득을 가지므로 집단 내부의 불평등은 빠지며, 따라서 가계조사로
+    구한 지니계수보다 낮습니다.
+
+    **후생.** 후생은 **소비 등가**로 잽니다. 노동시간은 그대로 두고, 기준 경제에서 가계의 소비가
+    매년 영원히 몇 % 변해야 비교 대상 경제에서만큼 행복해지는지입니다. 기준 경제를 100으로 한
+    지수로 보여 줍니다. 장기 값은 두 정상상태를 비교합니다. 누적 값은 조정 기간도 셉니다. 각 해의
+    행복을 β = 1/(1+r)로 할인하여 0년 차부터 100년 차까지 더하고, 그 뒤로는 100년 차를 영원히
+    유지합니다. "모든 가계"는 모든 유형에 한꺼번에 적용했을 때 인구 가중 행복이 같아지는 하나의
+    비율입니다.
+
+    **승수.** S3은 각 변수 X에 대해 ΔX/ΔG, 즉 정부지출 변화 1원당 X의 변화를 보여 줍니다. **장기**
+    승수는 새 정상상태를 출발 정상상태와 비교하고, **충격** 승수는 변화가 시작되어 자본이 아직
+    움직이지 않은 0년 차를 씁니다. 비율, 노동시간 등 백분율 변수는 G 한 단위당 %포인트로 변합니다.
+    """))
+    with st.container(border=True):
+        st.markdown(IN_SYMBOLS)
+        st.latex(r"\text{Gini} = \frac{\sum_{i}\sum_{j}\lambda^i\lambda^j\,\lvert y^i-y^j\rvert}{2\,\bar y},"
+                 r"\qquad \bar y = \sum_i \lambda^i y^i, \qquad i,j \in \{H,M,L\}")
+        st.latex(r"\ln\big(C^i_A(1+\mu^i) + \phi\,G^C_A\big) + \theta_L\ln\big(1-N^i_A\big) = \bar u^i_B,")
+        st.latex(r"\bar u^i_B = (1-\beta)\sum_{t=0}^{100}\beta^t u^i_t + \beta^{101}\,u^i_{100},"
+                 r"\qquad \text{" + T("welfare index", "후생지수") + r"} = 100\,(1+\mu^i)")
+        st.latex(r"\text{" + T("multiplier", "승수") + r"} = \frac{X_{\text{" + T("new", "새") + r"}} - X_{\text{"
+                 + T("old", "옛") + r"}}}{G_{\text{" + T("new", "새") + r"}} - G_{\text{" + T("old", "옛") + r"}}}")
