@@ -338,7 +338,7 @@ def switch_language():
 # settings always describe the same economy, whatever benchmark a user compares against.
 DEFAULT_BENCH = dict(f_N=50.0, f_K=30.0, f_C=20.0, f_L=0.0, theta_G=0.10, s_G=30.0,
                    f_IG=20.0, f_GC=60.0, f_GT=20.0, phi=0.50, lam_M=0.50, lam_L=0.30, htm=50.0,
-                   kM=35.0)
+                   kM=30.0)
 
 # Fixed calibration, not sidebar controls: the labor share of income, the depreciation
 # rate, and the default benchmark's targets -- hours worked, the wage gaps between the
@@ -697,13 +697,15 @@ kM_pct = exo_box.slider(
            "households hold their share passively, like a pension or fund account: each "
            "year they receive their share of the capital's after-tax rental income less "
            "the investment needed to keep and grow it, and spend it. High-income households "
-           "decide how much to invest. The default, 35%, reflects Korea, where the top 20% "
-           "hold about 60–65% of net wealth.",
+           "decide how much to invest. The default, 30%, leaves high-income households 70% of "
+           "the capital, close to Korea, where the top 20% hold about two thirds of net "
+           "wealth.",
            "민간자본 중 중간소득 가계가 소유하는 비중입니다. 나머지는 고소득 가계가 소유하고, "
            "저소득 가계는 소유하지 않습니다. 중간소득 가계는 연금이나 펀드 계좌처럼 지분을 "
            "수동적으로 보유합니다. 매년 자본의 세후 임대소득에서 자본을 유지하고 늘리는 데 필요한 "
            "투자를 뺀 것 중 자기 지분을 받아 소비합니다. 얼마나 투자할지는 고소득 가계가 정합니다. "
-           "기본값 35%는 상위 20%가 순자산의 약 60~65%를 보유하는 한국을 반영합니다."),
+           "기본값 30%이면 고소득 가계가 자본의 70%를 소유하며, 이는 상위 20%가 순자산의 약 3분의 "
+           "2를 보유하는 한국과 비슷합니다."),
     key=wkey("kM_pct"))
 
 # F. theta_G -----------------------------------------------------------------
@@ -2005,7 +2007,7 @@ METHOD_KO = """
   입력하며, 합이 100%가 아니면 비례적으로 조정됩니다. Iᴳ와 Gᶜ는 산출량을 사용하고(Y=C+I+Iᴳ+Gᶜ), Gᵀ는
   소득을 가계로 옮길 뿐입니다.
 - **가계 유형(항목 E)**: 고소득 가계(비중 λᴴ = 1 − λᴹ − λᴸ; 자본의 나머지 소유, 저축 결정, 자본소득세와
-  τⁿ의 노동소득세, 현금이전 없음), 중간소득 가계(λᴹ; 자본의 고정 지분(항목 E3, 기본값 35%)을 수동적으로
+  τⁿ의 노동소득세, 현금이전 없음), 중간소득 가계(λᴹ; 자본의 고정 지분(항목 E3, 기본값 30%)을 수동적으로
   보유하여 순배당을 받음, 스스로 저축하지 않음, 자본소득세와 h·τⁿ의 노동소득세, 현금이전 없음),
   저소득 가계(λᴸ; 자본 없음, 저축 없음, 노동소득세 없음, 현금이전 Gᵀ 전부)입니다. 모두 소비세와 정액세를
   내고 Gᶜ의 혜택을 받습니다. 이행경로는 정상상태 주위에서 *수치적으로* 선형화합니다.
@@ -2074,7 +2076,7 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
 - **Household types (item E)**: high income (share λᴴ = 1 − λᴹ − λᴸ; own the rest of the
   capital, decide all saving, pay the capital tax and the labor tax at τⁿ, no cash
   transfer), middle income (λᴹ; hold a fixed share of the capital passively, item E3,
-  35% by default, and receive its net payout; do not save on their own; pay the capital
+  30% by default, and receive its net payout; do not save on their own; pay the capital
   tax and the labor tax at h·τⁿ; no cash transfer) and low income (λᴸ;
   no capital, no saving, no labor tax, all of the cash transfer Gᵀ). Everyone pays the
   consumption tax and the lump-sum tax and benefits from Gᶜ. Transition paths are

@@ -76,7 +76,7 @@ Financing = Union[Literal["capital_tax", "labor_tax", "consumption_tax", "lump_s
 HTM_LABOR_TAX_SHARE = 0.5  # default h: middle-income labor-tax rate, as a share of high-income's
 TYPES = ("H", "M", "L")    # high-, middle- and low-income households
 LAM_M, LAM_L = 0.5, 0.3    # default population shares of middle- and low-income households
-KSHARE_M = 0.35            # default share of private capital owned by middle-income households
+KSHARE_M = 0.30            # default share of private capital owned by middle-income households
 SIGMA = 1.4                # default elasticity of substitution between H and M labor (Katz-Murphy)
 
 

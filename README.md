@@ -25,7 +25,7 @@ The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion an
 government spending ₩900 trillion (G/Y = 30%), split 20/60/20 across public investment,
 in-kind transfer and cash transfer, with revenue 50% from the labor tax, 30% from the
 capital tax and 20% from the consumption tax; C/Y = 50%; household shares
-λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; middle-income households own k = 35% of private capital;
+λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; middle-income households own k = 30% of private capital;
 θ_G = 0.10, φ = 0.50 and h = 50%. Users can replace this
 benchmark with their own (**⚙ Benchmark**). Levels are shown in ₩ trillion; per-person
 amounts and wages in ₩ million per person, for a population of 51.7 million.
