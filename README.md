@@ -72,9 +72,10 @@ both, and compares the multipliers.
   (B)-(A) in Year0 ME.
   Bar charts compare them.
 
-An Appendix, opened in a separate window and available in English and Korean,
-tells the model agent by agent, first in words and then with the equations in
-boxes:
+An Appendix, opened in a separate window, tells the model agent by agent, first
+in words and then with the equations in boxes. It opens in the main page's language,
+and the **🌐 한국어로 보기 / 🌐 View in English** button under its title switches
+between English and Korean:
 
 | Section | Contents |
 |---|---|
