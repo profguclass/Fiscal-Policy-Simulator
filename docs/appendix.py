@@ -112,7 +112,7 @@ def render(ko=False):
     The government has four taxes. The labor-tax rate is the fraction of wages it takes
     from high-income households; middle-income households pay a fraction h of that rate,
     chosen in Control Panel item B2 (half by default), and low-income households a
-    fraction hᴸ, chosen in item B3 (a quarter by default). Think of the labor tax as
+    fraction hᴸ, chosen in item B3 (a fifth by default). Think of the labor tax as
     income tax plus social contributions, which nearly every worker pays. The capital-tax rate is the fraction of rental income from machines
     that the government takes. The consumption-tax rate is the fraction added on top of
     the price of everything a household buys. The lump-sum tax is a fixed amount that
@@ -160,7 +160,7 @@ def render(ko=False):
 
     정부에게는 네 가지 세금이 있습니다. 노동소득세율은 정부가 고소득 가계의 임금에서 가져가는
     비율이며, 중간소득 가계는 그 세율의 h배를 내고(h는 제어판 항목 B2에서 정하며 기본값은 절반),
-    저소득 가계는 hᴸ배를 냅니다(hᴸ는 항목 B3에서 정하며 기본값은 4분의 1). 노동소득세는 거의 모든
+    저소득 가계는 hᴸ배를 냅니다(hᴸ는 항목 B3에서 정하며 기본값은 5분의 1). 노동소득세는 거의 모든
     근로자가 내는 소득세와 사회보험료를 합친 것으로 보면 됩니다. 자본소득세율은 정부가 기계의 임대소득에서
     가져가는 비율입니다. 소비세율은 가계가 사는 모든 것의 가격에 더해지는 비율입니다. 정액세는
     어느 종류의 가계든 얼마를 벌고, 일하고, 사든 상관없이 매년 내는 고정된 금액입니다.

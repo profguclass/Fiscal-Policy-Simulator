@@ -341,7 +341,7 @@ def switch_language():
 # settings always describe the same economy, whatever benchmark a user compares against.
 DEFAULT_BENCH = dict(f_N=50.0, f_K=30.0, f_C=20.0, f_L=0.0, theta_G=0.10, s_G=30.0,
                    f_IG=20.0, f_GC=60.0, f_GT=20.0, phi=0.50, lam_M=0.50, lam_L=0.30, htm=50.0,
-                   kM=30.0, htmL=25.0, gtM=30.0)
+                   kM=30.0, htmL=20.0, gtM=30.0)
 
 # Fixed calibration, not sidebar controls: the labor share of income, the depreciation
 # rate, and the default benchmark's targets -- hours worked, the wage gaps between the
@@ -608,13 +608,14 @@ htmL_pct = st.sidebar.number_input(
       "B3. 저소득 가계의 노동소득세율, hᴸ (고소득 가계 τⁿ 대비 %)"),
     0.0, 100.0, float(dflt("htmL_pct", BENCH_htmL_pct)), 5.0,
     help=L("Low-income households' labor-tax rate as a percentage of high-income "
-           "households' rate: they pay τⁿᴸ = hᴸ·τⁿ on their wages. The default, 25%, is "
-           "about 10% of their wage: in Korea about a third of workers owe no income tax, "
-           "but nearly all pay social contributions of about 9–10%. 0% exempts them.",
+           "households' rate: they pay τⁿᴸ = hᴸ·τⁿ on their wages. The default, 20%, is "
+           "about 8% of their wage: in Korea about a third of workers owe no income tax, "
+           "but nearly all pay social contributions of about 9–10%, some of it offset by "
+           "subsidies and tax credits for low earners. 0% exempts them.",
            "고소득 가계의 세율 대비 저소득 가계의 노동소득세율(%)입니다. 이들은 임금에 "
-           "τⁿᴸ = hᴸ·τⁿ를 냅니다. 기본값 25%는 임금의 약 10%입니다. 한국에서는 근로자의 약 "
-           "3분의 1이 소득세를 내지 않지만, 거의 모두가 약 9~10%의 사회보험료를 냅니다. 0%이면 "
-           "면세입니다."),
+           "τⁿᴸ = hᴸ·τⁿ를 냅니다. 기본값 20%는 임금의 약 8%입니다. 한국에서는 근로자의 약 "
+           "3분의 1이 소득세를 내지 않지만, 거의 모두가 약 9~10%의 사회보험료를 내며, 그중 일부는 "
+           "저소득 근로자를 위한 보험료 지원과 세액공제로 상쇄됩니다. 0%이면 면세입니다."),
     key=wkey("htmL_pct"))
 
 # C. Change in G/Y ------------------------------------------------------------
@@ -2055,7 +2056,7 @@ METHOD_KO = """
   그중 고정된 비중을 맡습니다(기본 기준 경제: 노동소득세 50%, 자본소득세 30%, 소비세 20%, 정액세 0%). 이를
   위해 세율이 해마다 조정됩니다. 임대소득 R·K에 대한 자본소득세 τᵏ는 저축(오일러) 한계에 (1-τᵏ)의
   조세비용을 부과합니다. 노동소득세는 고소득 가계의 노동-여가 한계에 (1-τⁿ), 중간소득 가계에는
-  (1-h·τⁿ), 저소득 가계에는 (1-hᴸ·τⁿ)의 조세비용을 부과합니다(항목 B2, B3, 기본값 h = 50%, hᴸ = 25%).
+  (1-h·τⁿ), 저소득 가계에는 (1-hᴸ·τⁿ)의 조세비용을 부과합니다(항목 B2, B3, 기본값 h = 50%, hᴸ = 20%).
   소비세는 노동-여가 한계에만 1/(1+τᶜ)의 조세비용을 부과합니다. 정액세 T는 모든 가계가 1인당 같은
   금액을 내므로 어떤 한계에도 조세비용을 부과하지 않고, 노동 외 소득만 줄입니다. 조세비용은 순세수가
   아니라 *한계*에 작용하므로 세수 구성만 바꾸어도 정상상태 전체가 달라집니다.
@@ -2119,7 +2120,7 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   by year so that they do. The capital tax τᵏ on rental income R·K puts a (1-τᵏ) wedge on
   the saving (Euler) margin. The labor tax puts a (1-τⁿ) wedge on high-income
   households' labor-leisure margin and a (1-h·τⁿ) wedge on middle-income households'
-  and a (1-hᴸ·τⁿ) wedge on low-income households' (items B2, B3; h = 50% and hᴸ = 25%
+  and a (1-hᴸ·τⁿ) wedge on low-income households' (items B2, B3; h = 50% and hᴸ = 20%
   by default). The consumption
   tax puts a 1/(1+τᶜ) wedge on the labor-leisure margin only. The lump-sum tax T is the
   same amount per person for every household, so it puts a wedge on no margin and only

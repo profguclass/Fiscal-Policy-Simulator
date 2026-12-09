@@ -45,7 +45,7 @@ summing to 1) of total government spending G_t every period:
                         wedge on the saving margin only. Revenue tau_k*theta_K*Y.
   * labor tax       -- a rate tau_n,t on high-income households' wages and h*tau_n,t on
                         middle-income households' (h = htm_share, 0.5 by default) and
-                        h_L*tau_n,t on low-income households' (h_L = htm_share_L, 0.25
+                        h_L*tau_n,t on low-income households' (h_L = htm_share_L, 0.20
                         by default): a simple progressive scheme.
   * consumption tax -- a rate tau_c,t on private consumption: consumers pay
                         p_t = 1+tau_c,t per unit, a wedge on the labor-leisure margin.
@@ -79,7 +79,7 @@ HTM_LABOR_TAX_SHARE = 0.5  # default h: middle-income labor-tax rate, as a share
 TYPES = ("H", "M", "L")    # high-, middle- and low-income households
 LAM_M, LAM_L = 0.5, 0.3    # default population shares of middle- and low-income households
 KSHARE_M = 0.30            # default share of private capital owned by middle-income households
-HTM_L_TAX_SHARE = 0.25     # default h_L: low-income labor-tax rate, as a share of high-income's
+HTM_L_TAX_SHARE = 0.20     # default h_L: low-income labor-tax rate, as a share of high-income's
 GT_SHARE_M = 0.30          # default share of the cash transfer paid to middle-income households
 SIGMA = 1.4                # default elasticity of substitution between H and M labor (Katz-Murphy)
 
