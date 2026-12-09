@@ -11,8 +11,8 @@ the long run and year by year along the transition.
 
 | Sidebar item | Setting |
 |---|---|
-| A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2) |
-| B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle-income households' labor-tax rate as a percentage h of the high-income rate (low-income households pay no labor tax) |
+| A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2); the share of the cash transfer paid to middle-income households, g (A3) |
+| B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle- and low-income households' labor-tax rates as percentages h (B2) and hᴸ (B3) of the high-income rate |
 | C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3) |
 | D | How much households value in-kind transfer, φ |
 | E | Shares of middle- and low-income households, λᴹ (E1) and λᴸ (E2), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; and the middle-income share of private capital, k (E3) |
@@ -25,7 +25,8 @@ The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion an
 government spending ₩900 trillion (G/Y = 30%), split 20/60/20 across public investment,
 in-kind transfer and cash transfer, with revenue 50% from the labor tax, 30% from the
 capital tax and 20% from the consumption tax; C/Y = 50%; household shares
-λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; middle-income households own k = 30% of private capital;
+λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; middle-income households own k = 30% of private capital and receive g = 30% of the cash
+transfer; low-income households pay hᴸ = 25% of the high-income labor-tax rate;
 θ_G = 0.10, φ = 0.50 and h = 50%. Users can replace this
 benchmark with their own (**⚙ Benchmark**). Levels are shown in ₩ trillion; per-person
 amounts and wages in ₩ million per person, for a population of 51.7 million.
@@ -79,7 +80,8 @@ the equations in boxes.
   Middle-income households (λᴹ) hold the share k passively, receive its net payout
   (after-tax rent less their share of investment), spend all their income each year,
   and pay the capital tax and the labor tax h·τⁿ (h = 50% by default, item B). Low-income households (λᴸ) also spend all their
-  income, pay no labor tax, and receive all of the cash transfer. Everyone pays the
+  income, pay the labor tax hᴸ·τⁿ (hᴸ = 25% by default), and receive the cash transfer
+  not paid to middle-income households (who get the share g = 30% by default). Everyone pays the
   consumption and lump-sum taxes. Utility is `ln(C + φ·Gᶜ) + θ_L·ln(1 − N)`.
 - **Production.** `Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂`, with θK + θ₁ + θ₂ = 1.
   High- and middle-income households work in the primary labor market N₁, a CES

@@ -44,7 +44,7 @@ def render(ko=False):
     the machines, like a pension or fund account, but cannot save or borrow on their own,
     and spend each year's income in that same year. There are **low-income households**, who are
     just as unable to save, work in a separate and lower-paid labor market, and receive
-    all of the government's cash transfer. And there is a **government**, which spends,
+    most of the government's cash transfer. And there is a **government**, which spends,
     builds, and taxes.
 
     Each of these agents faces its own problem. It wants to do the best it can, but it is
@@ -64,7 +64,7 @@ def render(ko=False):
     소유하며, 미래를 위해 얼마나 저축할지 정하는 **고소득 가계**가 있습니다. 연금이나 펀드 계좌처럼
     기계의 고정된 지분을 소유하지만 스스로 저축도 차입도 할 수 없어 매년의 소득을 그해에 모두 쓰는
     **중간소득 가계**가 있습니다. 마찬가지로 저축할 수 없고,
-    분리된 저임금 노동시장에서 일하며, 정부의 현금이전을 모두 받는 **저소득 가계**가 있습니다.
+    분리된 저임금 노동시장에서 일하며, 정부의 현금이전 대부분을 받는 **저소득 가계**가 있습니다.
     그리고 지출하고, 건설하고, 세금을 거두는 **정부**가 있습니다.
 
     각 경제주체는 저마다의 문제에 직면합니다. 할 수 있는 한 최선을 다하고 싶지만 어떤 제약에
@@ -96,7 +96,8 @@ def render(ko=False):
     The government's total spending is made of three parts added together. The first is
     public investment, which builds public capital such as roads and bridges. The second
     is in-kind transfer, goods and services the government hands to everyone directly. The
-    third is cash transfer, money paid to low-income households. Public capital is a
+    third is cash transfer, money paid to low-income households and, by a share chosen in
+    Control Panel item A3 (30% by default), to middle-income households. Public capital is a
     stock, built up over time by public investment.
 
     Households may value in-kind transfer less than goods they buy for themselves. A number
@@ -110,8 +111,9 @@ def render(ko=False):
 
     The government has four taxes. The labor-tax rate is the fraction of wages it takes
     from high-income households; middle-income households pay a fraction h of that rate,
-    chosen in Control Panel item B2 (half by default), and low-income households pay no
-    labor tax at all. The capital-tax rate is the fraction of rental income from machines
+    chosen in Control Panel item B2 (half by default), and low-income households a
+    fraction hᴸ, chosen in item B3 (a quarter by default). Think of the labor tax as
+    income tax plus social contributions, which nearly every worker pays. The capital-tax rate is the fraction of rental income from machines
     that the government takes. The consumption-tax rate is the fraction added on top of
     the price of everything a household buys. The lump-sum tax is a fixed amount that
     every household, of any kind, pays each year, whatever it earns, works or buys.
@@ -145,8 +147,9 @@ def render(ko=False):
     지불하는 금액입니다.
 
     정부의 총지출은 세 부분의 합입니다. 첫째는 도로와 다리 같은 공공자본을 만드는 공공투자입니다.
-    둘째는 정부가 모든 사람에게 직접 건네는 재화와 서비스인 현물이전입니다. 셋째는 저소득 가계에
-    지급하는 돈인 현금이전입니다. 공공자본은 공공투자로 시간이 지나며 쌓이는 스톡입니다.
+    둘째는 정부가 모든 사람에게 직접 건네는 재화와 서비스인 현물이전입니다. 셋째는 저소득 가계에,
+    그리고 제어판 항목 A3에서 정하는 비중(기본값 30%)만큼 중간소득 가계에 지급하는 돈인
+    현금이전입니다. 공공자본은 공공투자로 시간이 지나며 쌓이는 스톡입니다.
 
     가계는 현물이전을 스스로 사는 재화보다 낮게 평가할 수 있습니다. 0과 1 사이의 수인 현물
     가치는 현물이전 한 단위가 가계에게 자신의 소비 몇 단위만큼의 가치가 있는지를 나타냅니다.
@@ -157,7 +160,8 @@ def render(ko=False):
 
     정부에게는 네 가지 세금이 있습니다. 노동소득세율은 정부가 고소득 가계의 임금에서 가져가는
     비율이며, 중간소득 가계는 그 세율의 h배를 내고(h는 제어판 항목 B2에서 정하며 기본값은 절반),
-    저소득 가계는 노동소득세를 전혀 내지 않습니다. 자본소득세율은 정부가 기계의 임대소득에서
+    저소득 가계는 hᴸ배를 냅니다(hᴸ는 항목 B3에서 정하며 기본값은 4분의 1). 노동소득세는 거의 모든
+    근로자가 내는 소득세와 사회보험료를 합친 것으로 보면 됩니다. 자본소득세율은 정부가 기계의 임대소득에서
     가져가는 비율입니다. 소비세율은 가계가 사는 모든 것의 가격에 더해지는 비율입니다. 정액세는
     어느 종류의 가계든 얼마를 벌고, 일하고, 사든 상관없이 매년 내는 고정된 금액입니다.
 
@@ -182,13 +186,14 @@ def render(ko=False):
     | superscript $i=H,M,L$ | A high-, middle- or low-income household |
     | $\lambda^H+\lambda^M+\lambda^L=1$ | Population shares of the three types |
     | $k$ | Share of private capital owned by middle-income households (item E3); high-income households own $1-k$ |
+    | $g$ | Share of the cash transfer paid to middle-income households (item A3); low-income households get $1-g$ |
     | $K_t,\ N^i_t$ | Private capital, hours worked by a type-$i$ household (a fraction of the time endowment; $1-N^i_t$ is leisure) |
     | $N_{1t},\ N_{2t}$ | Labor in the primary market (types $H$ and $M$) and the secondary market (type $L$) |
     | $w^i_t,\ R_t$ | Real wage of type $i$, rental rate of capital |
     | $G_t = I^G_t+G^C_t+G^T_t$ | Government spending: public investment + in-kind transfer + cash transfer |
     | $K^G_t$ | Public capital (built by public investment $I^G_t$) |
     | $\phi$ | How much households value in-kind transfer, relative to their own consumption ($0\le\phi\le1$) |
-    | $\tau^N_t,\ \tau^K_t,\ \tau^C_t$ | Labor-tax rate (type $H$; type $M$ pays $h\,\tau^N_t$, type $L$ none), capital-tax rate (on rental income), consumption-tax rate |
+    | $\tau^N_t,\ \tau^K_t,\ \tau^C_t$ | Labor-tax rate (type $H$; type $M$ pays $h\,\tau^N_t$, type $L$ pays $h^L\tau^N_t$), capital-tax rate (on rental income), consumption-tax rate |
     | $T_t$ | Lump-sum tax, the same amount per household of every type |
     | $\beta=1/(1+r),\ \delta$ | Discount factor ($r$ = steady-state real interest rate), depreciation rate |
     | $\theta_K,\ \theta_1,\ \theta_2,\ \theta_G$ | Output elasticities of private capital, primary and secondary labor ($\theta_K+\theta_1+\theta_2=1$; labor share $\theta_N=\theta_1+\theta_2$), public capital |
@@ -202,13 +207,14 @@ def render(ko=False):
     | 위첨자 $i=H,M,L$ | 고소득, 중간소득, 저소득 가계 |
     | $\lambda^H+\lambda^M+\lambda^L=1$ | 세 유형의 인구 비중 |
     | $k$ | 민간자본 중 중간소득 가계의 지분(항목 E3); 고소득 가계는 $1-k$를 소유 |
+    | $g$ | 현금이전 중 중간소득 가계에 지급되는 비중(항목 A3); 저소득 가계는 $1-g$를 받음 |
     | $K_t,\ N^i_t$ | 민간자본, 유형 $i$ 가계의 노동시간(시간 부존량 중 비율; $1-N^i_t$는 여가) |
     | $N_{1t},\ N_{2t}$ | 1차 노동시장(유형 $H$와 $M$)과 2차 노동시장(유형 $L$)의 노동 |
     | $w^i_t,\ R_t$ | 유형 $i$의 실질임금, 자본 임대료율 |
     | $G_t = I^G_t+G^C_t+G^T_t$ | 정부지출: 공공투자 + 현물이전 + 현금이전 |
     | $K^G_t$ | 공공자본(공공투자 $I^G_t$로 축적) |
     | $\phi$ | 가계가 자신의 소비에 비해 현물이전을 평가하는 정도($0\le\phi\le1$) |
-    | $\tau^N_t,\ \tau^K_t,\ \tau^C_t$ | 노동소득세율(유형 $H$; 유형 $M$은 $h\,\tau^N_t$, 유형 $L$은 없음), 자본소득세율(임대소득에 부과), 소비세율 |
+    | $\tau^N_t,\ \tau^K_t,\ \tau^C_t$ | 노동소득세율(유형 $H$; 유형 $M$은 $h\,\tau^N_t$, 유형 $L$은 $h^L\tau^N_t$), 자본소득세율(임대소득에 부과), 소비세율 |
     | $T_t$ | 정액세, 모든 유형의 가계당 같은 금액 |
     | $\beta=1/(1+r),\ \delta$ | 할인인자($r$ = 정상상태 실질이자율), 감가상각률 |
     | $\theta_K,\ \theta_1,\ \theta_2,\ \theta_G$ | 민간자본, 1차와 2차 노동, 공공자본의 산출 탄력성($\theta_K+\theta_1+\theta_2=1$; 노동소득분배율 $\theta_N=\theta_1+\theta_2$) |
@@ -479,11 +485,12 @@ def render(ko=False):
 
     Their budgets differ. A middle-income household spends its wage times its hours, less
     the labor tax at the fraction h of the high-income rate, plus the net payout of its
-    machines, less the lump-sum tax; it gets no cash transfer. In the steady state the
-    net payout is the real interest rate times its machines. A low-income household spends its whole wage income, since it pays no
-    labor tax, plus its part of the cash transfer, less the lump-sum tax: all of the
-    island's cash transfer goes to low-income households, so each receives total cash
-    transfer divided by the low-income share. Both pay the consumption tax on what they
+    machines, plus its part of the cash transfer, less the lump-sum tax. In the steady
+    state the net payout is the real interest rate times its machines. A low-income
+    household spends its wage income, less the labor tax at the fraction hᴸ of the
+    high-income rate, plus its part of the cash transfer, less the lump-sum tax. The
+    share g of the cash transfer goes to middle-income households and the rest to
+    low-income households, divided equally among the households of each type. Both pay the consumption tax on what they
     buy. Nothing they do this year changes what they can do next year, so they solve their
     problem one year at a time.
     """,
@@ -496,11 +503,11 @@ def render(ko=False):
     얼마나 소비하고 몇 시간 일할지 정합니다.
 
     예산은 서로 다릅니다. 중간소득 가계는 임금 곱하기 노동시간에서 고소득 가계 세율의 h배인
-    노동소득세를 빼고, 기계의 순배당을 더하고, 정액세를 뺀 만큼을 쓰며, 현금이전은 받지 않습니다.
-    정상상태에서 순배당은 실질이자율 곱하기 기계입니다. 저소득 가계는 노동소득세를 내지
-    않으므로 임금소득 전부에 현금이전 중 자기 몫을 더하고 정액세를 뺀 만큼을 씁니다. 섬의
-    현금이전은 모두 저소득 가계에 가므로, 저소득 가계 하나는 총현금이전을 저소득 비중으로 나눈
-    만큼을 받습니다. 둘 다 사는 것에 소비세를 냅니다. 올해 하는 일이 내년에 할 수 있는 일을 바꾸지
+    노동소득세를 빼고, 기계의 순배당과 현금이전 중 자기 몫을 더하고, 정액세를 뺀 만큼을 씁니다.
+    정상상태에서 순배당은 실질이자율 곱하기 기계입니다. 저소득 가계는 임금소득에서 고소득 가계
+    세율의 hᴸ배인 노동소득세를 빼고, 현금이전 중 자기 몫을 더하고, 정액세를 뺀 만큼을 씁니다.
+    현금이전 중 비중 g는 중간소득 가계에, 나머지는 저소득 가계에 가며, 각 유형의 가계가 똑같이
+    나눕니다. 둘 다 사는 것에 소비세를 냅니다. 올해 하는 일이 내년에 할 수 있는 일을 바꾸지
     않으므로, 이들은 한 해씩 문제를 풉니다.
     """))
     with st.container(border=True):
@@ -508,16 +515,17 @@ def render(ko=False):
         st.latex(r"\max_{C^i_t,\,N^i_t}\ \ln\big(C^i_t + \phi\,G^C_t\big) + \theta_L \ln\big(1-N^i_t\big),\qquad i=M,L")
         st.markdown(SUBJECT_TO)
         st.latex(r"(1+\tau^C_t)\,C^M_t = \big(1-h\,\tau^N_t\big)\,w^M_t N^M_t "
-                 r"+ \frac{k}{\lambda^M}\Big[(1-\tau^K_t)\,R_tK_t - I_t\Big] - T_t")
-        st.latex(r"(1+\tau^C_t)\,C^L_t = w^L_t N^L_t + \frac{G^T_t}{\lambda^L} - T_t")
+                 r"+ \frac{k}{\lambda^M}\Big[(1-\tau^K_t)\,R_tK_t - I_t\Big] + \frac{g\,G^T_t}{\lambda^M} - T_t")
+        st.latex(r"(1+\tau^C_t)\,C^L_t = \big(1-h^L\tau^N_t\big)\,w^L_t N^L_t + \frac{(1-g)\,G^T_t}{\lambda^L} - T_t")
         st.markdown(T(
             r"Write $\tilde w^i_t$ for the after-tax wage, $\tilde w^M_t=(1-h\,\tau^N_t)\,w^M_t$ and "
-            r"$\tilde w^L_t=w^L_t$, and $m^i_t$ for non-wage income, $m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]-T_t$ "
-            r"(in steady state $\frac{k}{\lambda^M}rK-T$) and $m^L_t=G^T_t/\lambda^L-T_t$.",
+            r"$\tilde w^L_t=(1-h^L\tau^N_t)\,w^L_t$, and $m^i_t$ for non-wage income, "
+            r"$m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]+gG^T_t/\lambda^M-T_t$ "
+            r"(the payout is $\frac{k}{\lambda^M}rK$ in steady state) and $m^L_t=(1-g)G^T_t/\lambda^L-T_t$.",
             r"세후 임금을 $\tilde w^i_t$로 씁니다: $\tilde w^M_t=(1-h\,\tau^N_t)\,w^M_t$, "
-            r"$\tilde w^L_t=w^L_t$. 노동 외 소득은 $m^i_t$로 씁니다: "
-            r"$m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]-T_t$(정상상태에서 $\frac{k}{\lambda^M}rK-T$), "
-            r"$m^L_t=G^T_t/\lambda^L-T_t$."
+            r"$\tilde w^L_t=(1-h^L\tau^N_t)\,w^L_t$. 노동 외 소득은 $m^i_t$로 씁니다: "
+            r"$m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]+gG^T_t/\lambda^M-T_t$(정상상태에서 배당은 $\frac{k}{\lambda^M}rK$), "
+            r"$m^L_t=(1-g)G^T_t/\lambda^L-T_t$."
         ))
     st.markdown(T(
         """
@@ -527,15 +535,15 @@ def render(ko=False):
     consumption-tax rate.
 
     Putting this rule together with the budget tells us their hours directly. First add up
-    their resources other than work: non-wage income (the cash transfer, for low-income
-    households, less the lump-sum tax), plus the in-kind transfer counted at its in-kind
+    their resources other than work: non-wage income (the net payout and the cash transfer
+    they receive, less the lump-sum tax), plus the in-kind transfer counted at its in-kind
     value and priced at one plus the consumption-tax rate. Multiply these by the leisure
     weight and subtract the result from the after-tax wage. Then divide by the after-tax
     wage times one plus the leisure weight. What comes out is the fraction of their time
     they work; if it comes out below zero, they do not work at all.
 
     The rule says that the richer they are without working, the less they work. More cash
-    transfer means fewer hours for low-income households; a higher after-tax wage or a
+    transfer means fewer hours; a higher after-tax wage or a
     higher lump-sum tax means more. They have no Euler equation: their budget fixes
     consumption each year, so next year's interest rate and future policy do not enter
     their choices.
@@ -546,13 +554,13 @@ def render(ko=False):
     같아야 합니다.
 
     이 규칙을 예산과 합치면 노동시간이 바로 나옵니다. 먼저 노동 외의 자원을 더합니다. 노동 외
-    소득(저소득 가계는 현금이전, 여기서 정액세를 뺌)에, 현물 가치로 세고 1 더하기 소비세율을 곱한
+    소득(받는 순배당과 현금이전에서 정액세를 뺌)에, 현물 가치로 세고 1 더하기 소비세율을 곱한
     현물이전을 더합니다. 여기에 여가 가중치를 곱해 세후 임금에서 뺍니다. 그런 다음 세후 임금 곱하기
     1 더하기 여가 가중치로 나눕니다. 그 결과가 시간 중 일하는 비율이며, 0보다 작으면 전혀 일하지
     않습니다.
 
-    이 규칙은 일하지 않고도 부유할수록 덜 일한다는 것을 말해 줍니다. 현금이전이 많을수록 저소득
-    가계의 노동시간이 줄고, 세후 임금이나 정액세가 높을수록 늘어납니다. 이들에게는 오일러 방정식이
+    이 규칙은 일하지 않고도 부유할수록 덜 일한다는 것을 말해 줍니다. 현금이전이 많을수록
+    노동시간이 줄고, 세후 임금이나 정액세가 높을수록 늘어납니다. 이들에게는 오일러 방정식이
     없습니다. 예산이 매년의 소비를 정하므로 내년의 이자율이나 미래의 정책은 이들의 선택에 들어가지
     않습니다.
     """))
@@ -581,8 +589,9 @@ def render(ko=False):
     each year so that each tax raises exactly its share.
 
     The labor tax falls on high-income wages at the full rate and on middle-income wages
-    at the fraction h of the rate (item B2); low-income wages are exempt. The lower h is,
-    the higher the high-income rate must be to raise the same revenue. The capital tax
+    at the fraction h of the rate (item B2), and on low-income wages at the fraction hᴸ
+    (item B3). The lower h and hᴸ are, the higher the high-income rate must be to raise
+    the same revenue. The capital tax
     falls on rental income, which high- and middle-income households receive; since the firms pay
     the private-capital elasticity's share of output as rent, the capital-tax rate is the
     capital-tax share of spending divided by that share of output. Every household pays
@@ -599,17 +608,17 @@ def render(ko=False):
     그러면 세율이 매년 조정되어 각 세금이 정확히 자기 몫을 거둡니다.
 
     노동소득세는 고소득 가계의 임금에 전체 세율로, 중간소득 가계의 임금에 세율의 h배(항목 B2)로
-    부과되며, 저소득 가계의 임금은 면세입니다. h가 낮을수록 같은 세수를 거두기 위해 고소득 가계의
-    세율이 높아야 합니다. 자본소득세는 고소득과 중간소득 가계가 받는 임대소득에 부과되며, 기업은 산출량 중
+    부과되고, 저소득 가계의 임금에 세율의 hᴸ배(항목 B3)로 부과됩니다. h와 hᴸ가 낮을수록 같은
+    세수를 거두기 위해 고소득 가계의 세율이 높아야 합니다. 자본소득세는 고소득과 중간소득 가계가 받는 임대소득에 부과되며, 기업은 산출량 중
     민간자본 탄력성의 몫을 임대료로 지불하므로 자본소득세율은 지출 중 자본소득세의 비중을 산출량 중
     그 몫으로 나눈 값입니다. 모든 가계는 자신의 소비에 소비세를 내고 같은 정액세를 냅니다.
     """))
     with st.container(border=True):
         st.markdown(IN_SYMBOLS)
         st.latex(r"G_t = I^G_t + G^C_t + G^T_t, \qquad K^G_{t+1} = (1-\delta)\,K^G_t + I^G_t")
-        st.markdown(T(r"With $f^N+f^K+f^C+f^L=1$ (item B1) and $0\le h\le1$ (item B2):",
-                      r"$f^N+f^K+f^C+f^L=1$(항목 B1), $0\le h\le1$(항목 B2)일 때:"))
-        st.latex(r"\tau^N_t\,\lambda^H w^H_t N^H_t + h\,\tau^N_t\,\lambda^M w^M_t N^M_t = f^N G_t")
+        st.markdown(T(r"With $f^N+f^K+f^C+f^L=1$ (item B1) and $0\le h,\,h^L\le1$ (items B2, B3):",
+                      r"$f^N+f^K+f^C+f^L=1$(항목 B1), $0\le h,\,h^L\le1$(항목 B2, B3)일 때:"))
+        st.latex(r"\tau^N_t\big(\lambda^H w^H_t N^H_t + h\,\lambda^M w^M_t N^M_t + h^L\lambda^L w^L_t N^L_t\big) = f^N G_t")
         st.latex(r"\tau^K_t\,R_t K_t = f^K G_t \quad\Longleftrightarrow\quad \tau^K_t = \frac{f^K G_t}{\theta_K Y_t}, \qquad \tau^C_t\,C_t = f^C G_t, \qquad T_t = f^L G_t")
 
     st.subheader(T("A.6 Market clearing and equilibrium", "A.6 시장청산과 균형"))
@@ -626,7 +635,7 @@ def render(ko=False):
     firm's costs. What remains is a statement about goods: output equals private
     consumption, plus private investment, plus public investment, plus in-kind transfer.
     Cash transfer is absent from this list: it uses up no goods, it only moves income to
-    low-income households, who then spend it.
+    low- and middle-income households, who then spend it.
 
     **Equilibrium.** An equilibrium is a path through time of the three wages, the rental
     rate, and every quantity, along which the firms follow their hiring rules, every
@@ -642,7 +651,7 @@ def render(ko=False):
     **재화시장.** 가계들의 예산과 정부의 예산을 더하면, 내는 세금과 받는 세금이 상쇄되고 임금과
     임대료는 기업의 비용과 상쇄됩니다. 남는 것은 재화에 관한 명제입니다. 산출량은 민간소비,
     민간투자, 공공투자, 현물이전의 합과 같습니다. 현금이전은 이 목록에 없습니다. 재화를 쓰지 않고
-    소득을 저소득 가계로 옮길 뿐이며, 받은 가계가 그것을 씁니다.
+    소득을 저소득과 중간소득 가계로 옮길 뿐이며, 받은 가계가 그것을 씁니다.
 
     **균형.** 균형은 세 임금, 임대료율, 모든 수량의 시간 경로로서, 그 경로를 따라 기업은 고용
     규칙을, 모든 가계는 자신의 규칙과 예산을, 정부는 지출과 조세 규칙을 따르고, 각 종류의
