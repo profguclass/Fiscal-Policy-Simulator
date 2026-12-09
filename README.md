@@ -1,30 +1,33 @@
-# Fiscal Policy Simulator — a classroom tool
+# Fiscal Policy PBL Simulator 2.0 — a classroom tool
 
 An interactive general-equilibrium model for teaching public economics.
 Students choose how a government taxes and what it spends on, then see the
 effects on output, hours, capital, tax rates, inequality and welfare, both in
 the long run and year by year along the transition.
 
-**Open the app:** <https://profguclass.github.io/PE-Fiscal-Policy/>
+**Open the app:** <https://profguclass.github.io/Fiscal-Policy-Simulator/>
 
 ## What students can change
 
 | Sidebar item | Setting |
 |---|---|
 | A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2) |
-| B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the hand-to-mouth households' labor-tax rate as a percentage h of the optimizers' |
+| B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle-income households' labor-tax rate as a percentage h of the high-income rate (low-income households pay no labor tax) |
 | C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3) |
 | D | How much households value in-kind transfer, φ |
-| E | Share of hand-to-mouth households, λ |
+| E | Shares of middle- and low-income households, λᴹ (E1) and λᴸ (E2); the high-income share is λᴴ = 1 − λᴹ − λᴸ |
 | F | Public-capital productivity, θ_G |
 
 Items A–C are fiscal policy. Items D–F are exogenous parameters, features of the
 economy rather than policy choices, grouped in their own box in the sidebar.
 
-The benchmark economy raises revenue 30% from the labor tax, 30% from the capital
-tax and 40% from the consumption tax, with G/Y = 20% split 20/50/30 across public investment, in-kind
-transfer and cash transfer, θ_G = 0.10, φ = 0.50, λ = 0.30 and h = 50%. Users can replace
-this benchmark with their own (**⚙ Benchmark**).
+The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion and
+government spending ₩900 trillion (G/Y = 30%), split 20/60/20 across public investment,
+in-kind transfer and cash transfer, with revenue 50% from the labor tax, 30% from the
+capital tax and 20% from the consumption tax; C/Y = 50%; household shares
+λᴴ/λᴹ/λᴸ = 0.2/0.5/0.3; θ_G = 0.10, φ = 0.50 and h = 50%. Users can replace this
+benchmark with their own (**⚙ Benchmark**). Levels are shown in ₩ trillion; per-person
+amounts and wages in ₩ million per person, for a population of 51.7 million.
 
 Sidebar changes take effect when you click **▶ Run**, so several settings can be
 changed before the model is solved again. **↺ Reset** returns the sidebar to the
@@ -40,12 +43,12 @@ both, and compares the multipliers.
   steady states, (A), (B) and the % change, with every variable numbered and
   grouped by category: commodity market, capital market (including the real
   interest rate and the rental rate of capital), labor market (hours, wage,
-  labor productivity), government expenditure, government revenue, and, with
-  hand-to-mouth households in both economies, each household type's
-  consumption and hours (per person and group total), household income
-  (labor, capital, market and disposable income), inequality (Ginis of market
-  and disposable income, income and consumption ratios, the hours gap) and
-  welfare. Each welfare index (A = 100) has two values: the **new equilibrium**
+  each type's wage, labor productivity), government expenditure, government
+  revenue, each of the three household types' consumption and hours (per
+  person and group total), household income (labor, capital, market and
+  disposable income), inequality (three-group Ginis of market and disposable
+  income, income and consumption ratios, the skill premium wᴴ/wᴹ and the
+  primary-secondary wage gap wᴹ/wᴸ) and welfare. Each welfare index (A = 100) has two values: the **new equilibrium**
   and the value **accumulated** over the move from the old to the new
   equilibrium. A bar chart shows the % changes. If the change in C is
   temporary (C2), (B) is the equilibrium the economy ends at, with G/Y back at
@@ -58,7 +61,7 @@ both, and compares the multipliers.
 - **S3. Multiplier Effect of Government Spending:** changes G/Y by item C
   (a rise or a cut, split as in C3, permanent or temporary per C2) in both (A)
   and the current settings at G/Y = A1,
-  holding everything else fixed. For S1's variables 1–37, it reports the
+  holding everything else fixed. For S1's variables except inequality and welfare, it reports the
   multipliers ΔX/ΔG, the change in X per dollar of the change in spending,
   long-run and on impact (year 0): (A)'s LR and Year0 in the benchmark, (B)'s LR
   and Year0 in the current settings, and the differences (B)-(A) in LR ME and
@@ -70,14 +73,18 @@ the equations in boxes.
 
 ## The model, briefly
 
-- **Households.** A share λ are hand-to-mouth: they own no capital, do not save
-  and receive all of the cash transfer. The rest are optimizers: they own the capital
-  and pay the capital tax. Everyone pays the labor and consumption taxes, but
-  hand-to-mouth households pay the share h of the optimizers' labor-tax rate (h·τⁿ;
-  h = 50% by default, set in item B), a simple progressive scheme when h < 100%. Utility is `ln(C + φ·Gᶜ) + θ_L·ln(1 − N)`.
-- **Production.** Cobb-Douglas in private capital, labor and public capital, which
-  raises productivity when θ_G > 0.
-- **Government.** The three taxes together raise revenue equal to total spending
+- **Households.** Three types. High-income households (λᴴ) own all the capital,
+  save, and pay the capital tax and the labor tax τⁿ. Middle-income households (λᴹ)
+  own nothing, spend all their income each year and pay the labor tax h·τⁿ
+  (h = 50% by default, item B). Low-income households (λᴸ) also spend all their
+  income, pay no labor tax, and receive all of the cash transfer. Everyone pays the
+  consumption and lump-sum taxes. Utility is `ln(C + φ·Gᶜ) + θ_L·ln(1 − N)`.
+- **Production.** `Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂`, with θK + θ₁ + θ₂ = 1.
+  High- and middle-income households work in the primary labor market N₁, a CES
+  blend of the two skill types (elasticity of substitution σ = 1.4); low-income
+  households work in the separate secondary market N₂. Each type earns its own
+  marginal product. Public capital raises productivity when θ_G > 0.
+- **Government.** The four taxes together raise revenue equal to total spending
   every year, each a fixed share of it, so their rates adjust year by year. The
   capital tax falls on rental income from capital and distorts saving. The labor tax
   falls on wages and distorts work. The consumption tax distorts work only, as long as
@@ -87,15 +94,18 @@ the equations in boxes.
   income to households.
 - **Solution.** Steady states are solved exactly. Transition paths come from
   log-linearizing around the steady state and solving the saddle path by
-  eigen-decomposition. With λ > 0, the linearization is numerical.
+  eigen-decomposition. The linearization is numerical.
 - **Incomes, inequality and welfare.** Each year's levels come from solving the
   static equations exactly along the path. Welfare is measured as a
   consumption-equivalent index (benchmark = 100), valued with the current φ.
   Accumulated welfare is discounted with β = 1/(1+r), adds up years 0 to 100 and
   counts year 100 for every year after that.
 
-The labor share (θ_N = 0.58), depreciation (δ = 10%), real interest rate (r = 6.5%)
-and target hours (20% of time) are fixed.
+The labor share (θ_N = 0.58) and depreciation (δ = 10%) are fixed. In the default
+benchmark the leisure weight, the secondary market's share θ₂ and the skill weight are
+calibrated so that hours are one third of time, wᴹ = ½·wᴴ and wᴸ = ½·wᴹ; the real
+interest rate (r ≈ 2.69%) so that C/Y = 50%; and TFP Ā so that GDP is ₩3,000 trillion.
+These stay fixed for every other setting.
 
 ## What's inside
 

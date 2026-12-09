@@ -1,15 +1,31 @@
 """
-Core economics of a neoclassical growth model with government spending and
-productive public capital.
+Core economics of a neoclassical growth model with government spending, productive
+public capital, three household types and two labor markets.
 
 The model:
 
-  Preferences:      u_t = log(C_t + phi*GC_t) + theta_L * log(L_t),   L_t = 1 - N_t
+  Households:        three types, population shares lam_H + lam_M + lam_L = 1:
+                       * H, high income:   optimizers; own all the capital and save.
+                       * M, middle income: hand-to-mouth; no capital, no cash transfer.
+                       * L, low income:    hand-to-mouth; the only recipients of the
+                                           cash transfer, G_T/lam_L each.
+                     Every type has the same preferences:
+                       u_t = log(C_t + phi*GC_t) + theta_L * log(1 - N_t)
                      (GC = government consumption; phi in [0,1] is how well it substitutes
-                      for private consumption: phi=0 is a pure drain;
-                      phi=1 is a perfect substitute)
-  Technology:        Y_t = A * K_t^theta_K * KG_t^theta_G * N_t^theta_N
-                     (theta_K = 1 - theta_N; KG = public capital stock)
+                      for private consumption: phi=0 is a pure drain; phi=1 is a perfect
+                      substitute)
+  Labor markets:     H and M work in the primary market as two skill types, combined by a
+                     CES aggregator with elasticity of substitution sigma:
+                       N1 = [a*E_H^rho + (1-a)*E_M^rho]^(1/rho),  rho = (sigma-1)/sigma,
+                       E_H = lam_H*N^H,  E_M = lam_M*N^M   (a = alpha_H, the skill weight);
+                     L works in the separate secondary market: N2 = lam_L*N^L.
+  Technology:        Y_t = A * K_t^theta_K * KG_t^theta_G * N1_t^theta_1 * N2_t^theta_2
+                     (theta_K + theta_1 + theta_2 = 1; theta_N = theta_1 + theta_2 is the
+                      labor share; KG = public capital stock), so the three wages are
+                       w_H = theta_1*Y/N1 * a*(N1/E_H)^(1/sigma),
+                       w_M = theta_1*Y/N1 * (1-a)*(N1/E_M)^(1/sigma),
+                       w_L = theta_2*Y/N2,
+                     and the skill premium is w_H/w_M = a/(1-a) * (E_M/E_H)^(1/sigma).
   Capital accum.:    K_{t+1}  = (1-delta) K_t  + I_t
                      KG_{t+1} = (1-delta) KG_t + IG_t
   Resource constr.:  Y_t = C_t + I_t + IG_t + GC_t         (transfers G_T are not resource-using)
@@ -20,35 +36,28 @@ Four taxes, combined in a "tax mix": each raises a fixed share (f_K, f_N, f_C, f
 summing to 1) of total government spending G_t every period:
 
   * capital tax     -- a rate tau_k,t on (gross) rental income from capital R_t*K_t,
-                        paid by its owners, the optimizers: a (1-tau_k) wedge on the
-                        saving margin only. Revenue tau_k*R*K = tau_k*theta_K*Y.
-  * labor tax       -- a rate tau_n,t on optimizers' wage income and h*tau_n,t on
-                        hand-to-mouth households' (h = htm_share, 0.5 by default; h < 1
-                        is a simple progressive scheme): a
-                        wedge on each type's labor-leisure margin.
+                        paid by its owners, the high-income households: a (1-tau_k)
+                        wedge on the saving margin only. Revenue tau_k*theta_K*Y.
+  * labor tax       -- a rate tau_n,t on high-income households' wages and h*tau_n,t on
+                        middle-income households' (h = htm_share, 0.5 by default); low-
+                        income households pay no labor tax: a simple progressive scheme.
   * consumption tax -- a rate tau_c,t on private consumption: consumers pay
-                        p_t = 1+tau_c,t per unit, a wedge on the labor-leisure margin
-                        only (a constant rate leaves the saving margin alone).
-  * lump-sum tax    -- the same amount T_t = f_L*G_t per person, paid by every
-                        household of either type (the population is 1): no wedge on
-                        any margin, but it lowers each household's non-wage income.
+                        p_t = 1+tau_c,t per unit, a wedge on the labor-leisure margin.
+  * lump-sum tax    -- the same amount T_t = f_L*G_t per person, paid by every household
+                        (the population is 1).
 
 Total government spending G_t is split into three shares of output that sum to the
 total government-spending ratio s_G = IG/Y + GC/Y + G_T/Y:
   * IG   -- public investment, accumulates into a public-capital stock KG that
             raises the productivity of private capital and labor (theta_G).
-  * GC   -- government consumption, resource-using and valued by households
+  * GC   -- government consumption, resource-using and valued by every household
             through the effective consumption X_t = C_t + phi*GC_t.
-  * G_T  -- cash transfers to households; resource-neutral in aggregate.
+  * G_T  -- cash transfers to low-income households; resource-neutral in aggregate.
 
 Capital (K and KG) accumulates according to the laws of motion above; the
 equilibrium has predetermined capital and a forward-looking jump variable
-(consumption), solved exactly via eigen-decomposition of the reduced-form
-transition matrix (King-Plosser-Rebelo / Blanchard-Kahn method).
-
-All quantities are expressed as *fractions of the time-endowment / output*
-(the model's "great ratios"), so the code is scale free: only ratios (shares,
-theta_L-implied hours) are pinned down, not absolute price levels.
+(high-income households' consumption), solved exactly via eigen-decomposition of the
+reduced-form transition matrix (King-Plosser-Rebelo / Blanchard-Kahn method).
 """
 
 from __future__ import annotations
@@ -60,7 +69,10 @@ import numpy as np
 
 Financing = Union[Literal["capital_tax", "labor_tax", "consumption_tax", "lump_sum_tax"], tuple]
 
-HTM_LABOR_TAX_SHARE = 0.5  # default h: hand-to-mouth households' labor-tax rate, as a share of optimizers'
+HTM_LABOR_TAX_SHARE = 0.5  # default h: middle-income labor-tax rate, as a share of high-income's
+TYPES = ("H", "M", "L")    # high-, middle- and low-income households
+LAM_M, LAM_L = 0.5, 0.3    # default population shares of middle- and low-income households
+SIGMA = 1.4                # default elasticity of substitution between H and M labor (Katz-Murphy)
 
 
 def _tax_mix(financing) -> tuple:
@@ -79,72 +91,78 @@ def _tax_mix(financing) -> tuple:
     return tuple(v / sum(mix) for v in mix)
 
 
-# --------------------------------------------------------------------------
-# 1. Supply side (prices and "great ratios"), with public capital KG.
-# --------------------------------------------------------------------------
+def _shares(lam_M: float, lam_L: float) -> tuple:
+    """Population shares (lam_H, lam_M, lam_L) of the three household types."""
+    lam_H = 1.0 - lam_M - lam_L
+    if min(lam_H, lam_M, lam_L) <= 0:
+        raise ValueError("Household shares: each of the three shares must be above 0, "
+                         "and they must sum to 1.")
+    return lam_H, lam_M, lam_L
 
-def _supply_side_impl(theta_N: float, delta: float, r: float, A: float, tau_k: float,
-                       theta_G: float, s_IG: float, N: float) -> dict:
-    """tau_k is the capital-tax rate on rental income: steady state (1-tau_k)*MPK = r+delta."""
-    theta_K = 1.0 - theta_N
-    tax_factor = 1.0 - tau_k
-    if tax_factor <= 0:
-        raise ValueError("Invalid parameters: the capital-tax rate must be below 100%; "
-                         "lower the capital tax's share (item B) or G/Y (item A1).")
-    if theta_G > 0 and s_IG <= 0:
-        raise ValueError("With productive public capital (θ_G > 0), firms need public capital "
-                         "to produce: set public investment above 0% (item A2), or set θ_G = 0 (item F).")
 
-    kappa = ((tax_factor * theta_K * A) / (r + delta)) ** (1.0 / (1.0 - theta_K))
-    alpha = A * kappa ** theta_K  # will be rescaled by KG^theta_G below
-    KG = 0.0
-    if theta_G > 0 and s_IG > 0:
-        # Fixed point on alpha (=Y/N): KG = s_IG*Y/delta = s_IG*alpha*N/delta. Working in
-        # per-N terms (kappa=K/N, KG_ppN=KG/N), dividing the technology Y=A*K^thetaK*KG^thetaG*N^thetaN
-        # by N gives alpha=A*kappa^thetaK*KG^thetaG*N^(thetaK+thetaG+thetaN-1)
-        # =A*kappa^thetaK*KG_ppN^thetaG*N^thetaG (thetaK+thetaN=1 cancels, but the thetaG
-        # exponent on N does NOT cancel -- KG is funded as a share of AGGREGATE output,
-        # which scales with N, so an explicit N^thetaG factor is required here).
-        alpha_ppN = A * kappa ** theta_K  # Y/N ignoring KG, will multiply by KG_ppN^theta_G * N^theta_G
-        alpha_guess = alpha_ppN
-        N_pow = N ** theta_G
-        for _ in range(200):
-            KG_ppN = s_IG * alpha_guess / delta  # KG per unit of N
-            base = (tax_factor * theta_K * A * KG_ppN ** theta_G * N_pow) / (r + delta)
-            kappa = base ** (1.0 / (1.0 - theta_K))
-            alpha_new = A * kappa ** theta_K * KG_ppN ** theta_G * N_pow
-            if abs(alpha_new - alpha_guess) < 1e-12:
-                alpha_guess = alpha_new
+def _primary(E_H, E_M, sigma: float, alpha_H: float) -> tuple:
+    """CES primary-market labor N1 of high- and middle-income hours E_H, E_M, and its
+    marginal products dN1/dE_H, dN1/dE_M."""
+    rho = (sigma - 1.0) / sigma
+    N1 = (alpha_H * E_H ** rho + (1.0 - alpha_H) * E_M ** rho) ** (1.0 / rho)
+    return (N1, alpha_H * (N1 / E_H) ** (1.0 / sigma),
+            (1.0 - alpha_H) * (N1 / E_M) ** (1.0 / sigma))
+
+
+def _htm_choice(w: float, m: float, GC: float, theta_L: float, phi: float,
+                p: float) -> tuple[float, float]:
+    """Hand-to-mouth household's static choice: maximize ln(C+phi*GC) + theta_L*ln(1-N)
+    subject to p*C = w*N + m, with w its after-labor-tax wage, m its non-wage income
+    (cash transfer less the lump-sum tax) and p = 1 + consumption-tax rate. Returns
+    (N, C); N is 0 (corner) if non-wage income is so large the household would rather
+    not work."""
+    N = max(0.0, (w - theta_L * (m + p * phi * GC)) / (w * (1.0 + theta_L)))
+    return N, (w * N + m) / p
+
+
+def _newton(f, x0, tol: float = 1e-13, maxit: int = 100) -> np.ndarray:
+    """Damped Newton's method with a numerical Jacobian for a square system f(x) = 0."""
+    x = np.array(x0, dtype=float)
+    r = np.asarray(f(x), dtype=float)
+    for _ in range(maxit):
+        if np.max(np.abs(r)) < tol:
+            return x
+        J = np.empty((len(x), len(x)))
+        for j in range(len(x)):
+            xh = x.copy()
+            step = 1e-7 * max(1.0, abs(x[j]))
+            xh[j] += step
+            J[:, j] = (np.asarray(f(xh)) - r) / step
+        dx = np.linalg.solve(J, -r)
+        t = 1.0
+        while t > 1e-6:
+            r_new = np.asarray(f(x + t * dx), dtype=float)
+            if np.all(np.isfinite(r_new)) and np.max(np.abs(r_new)) < np.max(np.abs(r)):
                 break
-            alpha_guess = alpha_new
-        alpha = alpha_guess
-        KG = s_IG * alpha / delta  # KG per unit of N
-    elif s_IG > 0:
-        # theta_G=0: public capital is not productive, but it still physically
-        # accumulates from investment (KG=IG/delta at steady state) -- no fixed
-        # point needed here since KG^0=1 means it can't feed back into alpha/kappa.
-        KG = s_IG * alpha / delta
-    w = theta_N * alpha
-    q = tax_factor * theta_K * alpha / kappa
-    s_I = delta * kappa / alpha
-    return dict(theta_K=theta_K, kappa=kappa, alpha=alpha, w=w, q=q, s_I=s_I, KG=KG, tax_factor=tax_factor)
+            t *= 0.5
+        x, r = x + t * dx, r_new
+    if np.max(np.abs(r)) < 1e-9:
+        return x
+    raise ValueError("The model has no equilibrium for these settings; try less extreme "
+                     "values.")
 
 
 # --------------------------------------------------------------------------
-# 2. Steady state (closed form / fixed-point iteration)
+# 1. Steady state
 # --------------------------------------------------------------------------
 
 @dataclass
 class SteadyState:
-    theta_N: float
+    theta_N: float   # labor share theta_1 + theta_2
+    theta_N2: float  # secondary labor market's share theta_2
     theta_K: float
     theta_G: float
     delta: float
     r: float
     A: float
-    tau_k: float     # capital-tax rate on rental income R*K (optimizers own all capital)
-    tau_n: float     # labor-tax rate on optimizers' wages (hand-to-mouth: htm_share*tau_n)
-    tau_c: float     # consumption-tax rate on private consumption (both household types)
+    tau_k: float     # capital-tax rate on rental income R*K (high-income households own all capital)
+    tau_n: float     # labor-tax rate on high-income wages (middle: htm_share*tau_n; low: 0)
+    tau_c: float     # consumption-tax rate on private consumption (every household)
     theta_L: float
     s_G: float       # total government spending share (IG+GC+G_T)/Y
     s_IG: float
@@ -152,14 +170,13 @@ class SteadyState:
     s_GT: float
     phi: float       # utility weight of GC in effective consumption C + phi*GC
     tax_mix: tuple   # shares of revenue from (capital, labor, consumption, lump-sum tax)
-    kappa: float
-    alpha: float
-    w: float
-    q: float
+    lam_M: float     # population share of middle-income households
+    lam_L: float     # population share of low-income households
+    htm_share: float  # h: middle-income labor-tax rate / high-income's (low income: no labor tax)
+    sigma: float     # elasticity of substitution between high- and middle-income labor
+    alpha_H: float   # CES weight of high-income labor in the primary market
     s_I: float
     s_C: float
-    N: float
-    L: float
     Y: float
     K: float
     KG: float
@@ -169,14 +186,56 @@ class SteadyState:
     IG: float
     GC: float
     GT: float
-    # Two household types (section 6): share lam of hand-to-mouth households.
-    # With lam=0 there is a single (optimizing) household: CO=C, NO=N, CH=NH=nan.
-    lam: float = 0.0
-    CO: float = float("nan")  # per-capita consumption / hours of optimizers
-    NO: float = float("nan")
-    CH: float = float("nan")  # per-capita consumption / hours of hand-to-mouth households
-    NH: float = float("nan")
-    htm_share: float = HTM_LABOR_TAX_SHARE  # h: hand-to-mouth labor-tax rate / optimizers'
+    wH: float         # wage of each type: high and middle income in the primary market,
+    wM: float         # low income in the secondary market
+    wL: float
+    CH: float         # per-capita consumption and hours of each type
+    CM: float
+    CL: float
+    NH: float
+    NM: float
+    NL: float
+
+    @property
+    def theta_1(self) -> float:
+        return self.theta_N - self.theta_N2
+
+    @property
+    def lam_H(self) -> float:
+        return 1.0 - self.lam_M - self.lam_L
+
+    @property
+    def shares(self) -> tuple:
+        return (self.lam_H, self.lam_M, self.lam_L)
+
+    @property
+    def N(self) -> float:
+        """Total hours of all households."""
+        return self.lam_H * self.NH + self.lam_M * self.NM + self.lam_L * self.NL
+
+    @property
+    def L(self) -> float:
+        return 1.0 - self.N
+
+    @property
+    def w(self) -> float:
+        """Average wage: total wage bill / total hours."""
+        return self.theta_N * self.Y / self.N
+
+    @property
+    def alpha(self) -> float:
+        """Labor productivity Y/N."""
+        return self.Y / self.N
+
+    @property
+    def kappa(self) -> float:
+        """Capital per hour K/N."""
+        return self.K / self.N
+
+    @property
+    def q(self) -> float:
+        """After-tax rental rate of capital (1-tau_k)*R, = r + delta in a steady state."""
+        return (1.0 - self.tau_k) * self.theta_K * self.Y / self.K
 
     @property
     def T(self) -> float:
@@ -187,354 +246,224 @@ class SteadyState:
         return self.__dict__.copy()
 
 
-def calibrate_theta_L(theta_N: float, delta: float, r: float, A: float, theta_G: float,
-                       s_IG: float, s_GT: float, tax_mix,
-                       N_target: float, s_GC: float = 0.0, phi: float = 0.0,
-                       lam: float = 0.0, htm_share: float = HTM_LABOR_TAX_SHARE) -> float:
-    """Choose theta_L (weight on leisure) so that steady-state labor input equals
-    N_target, given the other parameters. tax_mix is
-    anything `_tax_mix` accepts."""
-    mix = _tax_mix(tax_mix)
-    if lam > 0:
-        return _calibrate_theta_L_tank(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT,
-                                        mix, N_target, phi, lam, htm_share)
+def _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
+              theta_L, phi, lam_M, lam_L, htm_share, sigma, alpha_H, x0=None) -> dict:
+    """Unvalidated steady state. The capital-tax rate, K/Y, KG/Y, the consumption share
+    and the consumer price are known in closed form; Newton's method then solves
+    (log E_H, log E_M, log N2, tau_n) from each type's hours adding up and the labor tax
+    raising f_N*G."""
+    lam_H, _, _ = _shares(lam_M, lam_L)
+    theta_K, theta_1, theta_2 = 1.0 - theta_N, theta_N - theta_N2, theta_N2
+    if not (0 < theta_2 < theta_N):
+        raise ValueError("Each labor market's share of income must be above 0.")
+    if not (0 < alpha_H < 1) or sigma <= 0 or sigma == 1:
+        raise ValueError("The skill weight must be in (0,1) and σ positive and not 1.")
+    if theta_G > 0 and s_IG <= 0:
+        raise ValueError("With productive public capital (θ_G > 0), firms need public capital "
+                         "to produce: set public investment above 0% (item A2), or set θ_G = 0 (item F).")
+    f_K, f_N, f_C, f_L = tax_mix
     s_G = s_IG + s_GC + s_GT
-    tau_k = mix[0] * s_G / (1.0 - theta_N)  # capital tax raises f_K*G from theta_K*Y
-    tau_n = mix[1] * s_G / theta_N          # labor tax raises f_N*G from w*N = theta_N*Y
-    if tau_n >= 1:
-        raise ValueError("Implied labor-tax rate is 100% or more; lower the labor tax's "
-                         "share (item B) or G/Y (item A1).")
-    N = N_target
-    supply = _supply_side_impl(theta_N, delta, r, A, tau_k, theta_G, s_IG, N)
-    s_C = 1.0 - supply["s_I"] - s_IG - s_GC
+    tau_k = f_K * s_G / theta_K  # capital tax raises f_K*G from theta_K*Y
+    if tau_k >= 1:
+        raise ValueError("Invalid parameters: the capital-tax rate must be below 100%; "
+                         "lower the capital tax's share (item B) or G/Y (item A1).")
+    ky = (1.0 - tau_k) * theta_K / (r + delta)  # K/Y from (1-tau_k)*MPK = r + delta
+    kgy = s_IG / delta                           # KG/Y
+    s_I = delta * ky
+    s_C = 1.0 - s_I - s_IG - s_GC
     if s_C <= 0:
         raise ValueError("Government share too large: steady-state consumption share <= 0.")
-    s_X = s_C + phi * s_GC  # effective-consumption share (C + phi*GC)/Y
-    wedge = (1.0 - tau_n) / (1.0 + mix[2] * s_G / s_C)  # after-tax wage / consumer price
-    theta_L = wedge * theta_N * (1.0 - N) / (s_X * N)
-    if theta_L <= 0:
-        raise ValueError("Implied theta_L <= 0; adjust N_target or the tax/spending settings.")
-    return theta_L
+    p = 1.0 + f_C * s_G / s_C
+    scale = A * ky ** theta_K * (kgy ** theta_G if theta_G > 0 else 1.0)
 
+    def solve(x):
+        E_H, E_M, N2, tau_n = np.exp(x[0]), np.exp(x[1]), np.exp(x[2]), x[3]
+        N1, mH, mM = _primary(E_H, E_M, sigma, alpha_H)
+        Y = (scale * N1 ** theta_1 * N2 ** theta_2) ** (1.0 / (1.0 - theta_K - theta_G))
+        wH, wM, wL = theta_1 * Y / N1 * mH, theta_1 * Y / N1 * mM, theta_2 * Y / N2
+        GC, T = s_GC * Y, f_L * s_G * Y
+        NM, CM = _htm_choice((1.0 - htm_share * tau_n) * wM, -T, GC, theta_L, phi, p)
+        NL, CL = _htm_choice(wL, s_GT * Y / lam_L - T, GC,
+                             theta_L, phi, p)
+        CH = (s_C * Y - lam_M * CM - lam_L * CL) / lam_H
+        NH = 1.0 - theta_L * p * (CH + phi * GC) / ((1.0 - tau_n) * wH)
+        base = lam_H * wH * NH + htm_share * lam_M * wM * NM
+        resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, lam_L * NL / N2 - 1.0,
+                 (tau_n * base - f_N * s_G * Y) / Y]
+        return dict(Y=Y, wH=wH, wM=wM, wL=wL, tau_n=tau_n, NH=NH, NM=NM, NL=NL,
+                    CH=CH, CM=CM, CL=CL, resid=resid)
 
-def steady_state(theta_N: float, delta: float, r: float, A: float, theta_G: float,
-                  s_IG: float, s_GT: float, tax_mix,
-                  theta_L: float, s_GC: float = 0.0, phi: float = 0.0,
-                  lam: float = 0.0, htm_share: float = HTM_LABOR_TAX_SHARE) -> SteadyState:
-    """Exact steady state of the model for given parameters, government-spending
-    composition (s_IG, s_GC, s_GT), and tax mix. With lam=0 the capital tax raises
-    f_K*G from rental income theta_K*Y, so tau_k = f_K*s_G/theta_K; the labor tax f_N*G
-    from wages theta_N*Y, so tau_n = f_N*s_G/theta_N; and tau_c = f_C*s_G/s_C."""
-    mix = _tax_mix(tax_mix)
-    if lam > 0:
-        return _steady_state_tank(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT,
-                                   mix, theta_L, phi, lam, htm_share)
-    s_G = s_IG + s_GC + s_GT
-    tau_k = mix[0] * s_G / (1.0 - theta_N)  # capital tax raises f_K*G from theta_K*Y
-    tau_n = mix[1] * s_G / theta_N          # labor tax raises f_N*G from w*N = theta_N*Y
-    if tau_n >= 1:
-        raise ValueError("Implied labor-tax rate is 100% or more; lower the labor tax's "
-                         "share (item B) or G/Y (item A1).")
-    # Outer fixed point on N: when theta_G>0 and s_IG>0, the supply side (kappa,
-    # alpha, KG) itself depends on N (see _supply_side_impl), while N in turn
-    # depends on the supply side's implied consumption share s_C. When theta_G=0
-    # or s_IG=0 this converges in a single pass, since supply doesn't depend on N.
-    N = 0.3
-    supply = None
-    for _ in range(200):
-        supply = _supply_side_impl(theta_N, delta, r, A, tau_k, theta_G, s_IG, N)
-        s_I = supply["s_I"]
-        s_C = 1.0 - s_I - s_IG - s_GC
-        if s_C <= 0:
-            raise ValueError("Government share too large: steady-state consumption share <= 0.")
-        tau_c = mix[2] * s_G / s_C
-        wedge = (1.0 - tau_n) / (1.0 + tau_c)  # after-tax wage / consumer price
-        s_X = s_C + phi * s_GC
-        N_new = wedge * theta_N / (theta_L * s_X + wedge * theta_N)
-        if not (0 < N_new < 1):
-            raise ValueError(f"Implied labor supply N={N_new:.3f} is outside (0,1).")
-        if abs(N_new - N) < 1e-12:
-            N = N_new
-            break
-        N = N_new
-    L = 1.0 - N
-
-    Y = supply["alpha"] * N
-    K = supply["kappa"] * N
-    KG = supply["KG"] * N
-    C = s_C * Y
-    I = s_I * Y
-    IG = s_IG * Y
-    GC = s_GC * Y
-    GT = s_GT * Y
-    G = IG + GC + GT
-
-    return SteadyState(
-        theta_N=theta_N, theta_K=supply["theta_K"], theta_G=theta_G, delta=delta, r=r, A=A,
-        tau_k=tau_k, tau_n=tau_n, tau_c=tau_c, theta_L=theta_L, s_G=s_G, s_IG=s_IG,
-        s_GC=s_GC, s_GT=s_GT, phi=phi, tax_mix=mix, kappa=supply["kappa"], alpha=supply["alpha"],
-        w=supply["w"], q=supply["q"], s_I=s_I, s_C=s_C, N=N, L=L, Y=Y, K=K, KG=KG, C=C, I=I,
-        G=G, IG=IG, GC=GC, GT=GT, CO=C, NO=N, htm_share=htm_share,
-    )
-
-
-def steady_state_for_policy(theta_N: float, delta: float, r: float, A: float, theta_G: float,
-                             s_G_total: float, f_IG: float, f_GT: float,
-                             theta_L: float, tax_mix,
-                             f_GC: float = 0.0, phi: float = 0.0, lam: float = 0.0,
-                             htm_share: float = HTM_LABOR_TAX_SHARE) -> SteadyState:
-    """Steady state for a given total government-spending ratio s_G_total, split
-    into fixed composition fractions f_IG+f_GC+f_GT=1 of that total."""
-    s_IG, s_GC, s_GT = s_G_total * f_IG, s_G_total * f_GC, s_G_total * f_GT
-    return steady_state(theta_N, delta, r, A, theta_G, s_IG, s_GT, tax_mix, theta_L,
-                        s_GC=s_GC, phi=phi, lam=lam, htm_share=htm_share)
-
-
-# --------------------------------------------------------------------------
-# 2b. Two household types (lam > 0)
-#
-#   Taxes: each of the four raises a fixed share (f_K, f_N, f_C, f_L) of G every period.
-#     Capital:      tau_k = f_K*G / (R*K) = f_K*G / (theta_K*Y), on optimizers' rental income.
-#     Labor:        tau_n on optimizers' wages, h*tau_n on hand-to-mouth wages:
-#                   tau_n = f_N*G / (w*((1-lam)*N^O + h*lam*N^H)).
-#     Consumption:  tau_c = f_C*G / C on everyone's private consumption; p = 1+tau_c.
-#     Lump-sum:     T = f_L*G from every household, whatever its type.
-#   * Hand-to-mouth (share lam): no capital, consume all income each period, receive
-#     ALL cash transfer G_T (G_T/lam each); with w_H = (1-h*tau_n)*w:
-#       p*C^H = w_H*N^H + G_T/lam - T,   theta_L*(C^H + phi*GC)/(1-N^H) = w_H/p
-#   * Optimizers (share 1-lam): own all capital, receive no cash transfer, pay T; their
-#     budget is implied by the resource constraint, so T needs no term of its own here:
-#       theta_L*(C^O + phi*GC)/(1-N^O) = (1-tau_n)*w/p,  Euler in (C^O + phi*GC)*p
-#       with the after-tax return (1-tau_k)*R.
-#   Aggregates:  C = lam*C^H + (1-lam)*C^O,  N = lam*N^H + (1-lam)*N^O.
-# With lam=0 the code above (the representative-household model) is used instead.
-# --------------------------------------------------------------------------
-
-def _htm_choice(w_H: float, GT: float, GC: float, lam: float,
-                theta_L: float, phi: float, p: float = 1.0, T: float = 0.0) -> tuple[float, float]:
-    """Hand-to-mouth household's static choice: maximize ln(C+phi*GC) + theta_L*ln(1-N)
-    subject to p*C = w_H*N + GT/lam - T, with w_H its after-labor-tax wage, p = 1 +
-    consumption-tax rate and T the lump-sum tax. Returns (N^H, C^H); N^H is 0 (corner)
-    if cash transfer is so large the household would rather not work."""
-    m = GT / lam - T  # non-wage income: cash transfer less the lump-sum tax
-    NH = max(0.0, (w_H - theta_L * (m + p * phi * GC)) / (w_H * (1.0 + theta_L)))
-    return NH, (w_H * NH + m) / p
-
-
-def _tank_solve(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
-                theta_L, phi, lam, htm_share=HTM_LABOR_TAX_SHARE) -> dict:
-    """Unvalidated steady state of the two-household model. The capital-tax rate is
-    known in closed form (rental income is theta_K*Y). For a given labor-tax rate tau_n,
-    aggregate hours N solve lam*N^H(N) + (1-lam)*N^O(N) = N by bisection (the left side
-    falls as N rises); an outer damped iteration then updates tau_n. In a steady state
-    C = s_C*Y is known, so the consumption-tax rate is f_C*s_G/s_C."""
-    s_G = s_IG + s_GC + s_GT
-    f_K, f_N, f_C, f_L = tax_mix
-    tau_k = f_K * s_G / (1.0 - theta_N)
-
-    def given_N(N, tau_n):
-        supply = _supply_side_impl(theta_N, delta, r, A, tau_k, theta_G, s_IG, N)
-        Y = supply["alpha"] * N
-        w = supply["w"]
-        s_C = 1.0 - supply["s_I"] - s_IG - s_GC
-        p = 1.0 + f_C * s_G / max(s_C, 1e-12)
-        NH, CH = _htm_choice((1.0 - htm_share * tau_n) * w, s_GT * Y, s_GC * Y,
-                             lam, theta_L, phi, p, f_L * s_G * Y)
-        CO = (s_C * Y - lam * CH) / (1.0 - lam)
-        NO = 1.0 - theta_L * p * (CO + phi * s_GC * Y) / ((1.0 - tau_n) * w)
-        return dict(supply=supply, N=N, tau_k=tau_k, tau_n=tau_n, p=p, Y=Y, s_C=s_C, NH=NH,
-                    CH=CH, CO=CO, NO=NO, resid=lam * NH + (1.0 - lam) * NO - N)
-
-    tau_n = f_N * s_G / theta_N
-    for _ in range(500):
-        if tau_n >= 1:
-            raise ValueError("Implied labor-tax rate is 100% or more; lower the labor tax's "
-                             "share (item B) or G/Y (item A1).")
-        lo, hi = 1e-9, 1.0 - 1e-9
-        for _ in range(100):
-            mid = 0.5 * (lo + hi)
-            if given_N(mid, tau_n)["resid"] > 0:
-                lo = mid
-            else:
-                hi = mid
-        sol = given_N(0.5 * (lo + hi), tau_n)
-        if f_N == 0:
-            break
-        w, N, NH = sol["supply"]["w"], sol["N"], sol["NH"]
-        tau_new = f_N * s_G * sol["Y"] / (w * (N - (1.0 - htm_share) * lam * NH))
-        if abs(tau_new - tau_n) < 1e-14:
-            break
-        tau_n = 0.5 * (tau_n + tau_new)
-    sol["tau_n"] = tau_n
+    if x0 is None:
+        x0 = (np.log(0.2 * lam_H), np.log(0.2 * lam_M), np.log(0.2 * lam_L),
+              f_N * s_G / theta_N)
+    x = _newton(lambda x: solve(x)["resid"], x0)
+    sol = solve(x)
+    sol.update(x=x, tau_k=tau_k, p=p, s_I=s_I, s_C=s_C, ky=ky, kgy=kgy, s_G=s_G,
+               N=lam_H * sol["NH"] + lam_M * sol["NM"] + lam_L * sol["NL"])
     return sol
 
 
-def _steady_state_tank(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
-                       theta_L, phi, lam, htm_share=HTM_LABOR_TAX_SHARE) -> SteadyState:
-    if not (0 < lam < 1):
-        raise ValueError("The hand-to-mouth share must be between 0 and 1.")
-    sol = _tank_solve(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
-                      theta_L, phi, lam, htm_share)
-    supply, N, Y = sol["supply"], sol["N"], sol["Y"]
-    if sol["s_C"] <= 0:
-        raise ValueError("Government share too large: steady-state consumption share <= 0.")
-    if not (0 < sol["NO"] < 1):
-        raise ValueError(f"Implied optimizer labor supply N={sol['NO']:.3f} is outside (0,1).")
-    if sol["NH"] >= 1:
-        raise ValueError("The lump-sum tax exceeds what a hand-to-mouth household can earn "
-                         "even working all its time; lower the lump-sum tax's share (item B).")
-    if sol["CO"] <= 0 or sol["CH"] <= 0:
+def steady_state(theta_N: float, theta_N2: float, delta: float, r: float, A: float,
+                 theta_G: float, s_IG: float, s_GT: float, tax_mix, theta_L: float,
+                 alpha_H: float, s_GC: float = 0.0, phi: float = 0.0,
+                 lam_M: float = LAM_M, lam_L: float = LAM_L,
+                 htm_share: float = HTM_LABOR_TAX_SHARE, sigma: float = SIGMA) -> SteadyState:
+    """Exact steady state of the model for given parameters, government-spending
+    composition (s_IG, s_GC, s_GT), and tax mix."""
+    mix = _tax_mix(tax_mix)
+    sol = _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, mix,
+                    theta_L, phi, lam_M, lam_L, htm_share, sigma, alpha_H)
+    if not (0 < sol["NH"] < 1):
+        raise ValueError(f"Implied high-income hours N={sol['NH']:.3f} are outside (0,1).")
+    if sol["NM"] >= 1 or sol["NL"] >= 1:
+        raise ValueError("The lump-sum tax exceeds what a middle- or low-income household can "
+                         "earn even working all its time; lower the lump-sum tax's share (item B).")
+    if min(sol["CH"], sol["CM"], sol["CL"]) <= 0:
         raise ValueError("Implied consumption of one household type is <= 0; "
-                         "try a different hand-to-mouth share or composition.")
+                         "try different household shares or a different composition.")
     if not (0 <= sol["tau_n"] < 1):
-        raise ValueError("Implied labor-tax rate is outside [0,1).")
-    s_G = s_IG + s_GC + s_GT
+        raise ValueError("Implied labor-tax rate is outside [0,1); lower the labor tax's "
+                         "share (item B) or G/Y (item A1).")
+    Y, s_G = sol["Y"], sol["s_G"]
     return SteadyState(
-        theta_N=theta_N, theta_K=supply["theta_K"], theta_G=theta_G, delta=delta, r=r, A=A,
-        tau_k=sol["tau_k"], tau_n=sol["tau_n"], tau_c=sol["p"] - 1.0, theta_L=theta_L,
-        s_G=s_G, s_IG=s_IG, s_GC=s_GC, s_GT=s_GT, phi=phi, tax_mix=tax_mix,
-        kappa=supply["kappa"], alpha=supply["alpha"], w=supply["w"], q=supply["q"],
-        s_I=supply["s_I"], s_C=sol["s_C"], N=N, L=1.0 - N, Y=Y, K=supply["kappa"] * N,
-        KG=supply["KG"] * N, C=sol["s_C"] * Y, I=supply["s_I"] * Y, G=s_G * Y,
-        IG=s_IG * Y, GC=s_GC * Y, GT=s_GT * Y,
-        lam=lam, CO=sol["CO"], NO=sol["NO"], CH=sol["CH"], NH=sol["NH"],
-        htm_share=htm_share,
+        theta_N=theta_N, theta_N2=theta_N2, theta_K=1.0 - theta_N, theta_G=theta_G,
+        delta=delta, r=r, A=A, tau_k=sol["tau_k"], tau_n=sol["tau_n"], tau_c=sol["p"] - 1.0,
+        theta_L=theta_L, s_G=s_G, s_IG=s_IG, s_GC=s_GC, s_GT=s_GT, phi=phi, tax_mix=mix,
+        lam_M=lam_M, lam_L=lam_L, htm_share=htm_share, sigma=sigma, alpha_H=alpha_H,
+        s_I=sol["s_I"], s_C=sol["s_C"],
+        Y=Y, K=sol["ky"] * Y, KG=sol["kgy"] * Y, C=sol["s_C"] * Y, I=sol["s_I"] * Y,
+        G=s_G * Y, IG=s_IG * Y, GC=s_GC * Y, GT=s_GT * Y,
+        wH=sol["wH"], wM=sol["wM"], wL=sol["wL"], CH=sol["CH"], CM=sol["CM"], CL=sol["CL"],
+        NH=sol["NH"], NM=sol["NM"], NL=sol["NL"],
     )
 
 
-def _calibrate_theta_L_tank(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
-                             N_target, phi, lam, htm_share=HTM_LABOR_TAX_SHARE) -> float:
-    """Bisection on log(theta_L): aggregate steady-state hours fall as theta_L rises."""
-    lo, hi = np.log(1e-4), np.log(1e4)
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
-        try:
-            N = _tank_solve(theta_N, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
-                            np.exp(mid), phi, lam, htm_share)["N"]
-        except ValueError:
-            N = 0.0  # infeasible region: treat as "too little work" (theta_L too high)
-        if N > N_target:
-            lo = mid
-        else:
-            hi = mid
-        if hi - lo < 1e-13:
-            break
-    return float(np.exp(0.5 * (lo + hi)))
+def steady_state_for_policy(theta_N: float, theta_N2: float, delta: float, r: float,
+                            A: float, theta_G: float, s_G_total: float, f_IG: float,
+                            f_GT: float, theta_L: float, tax_mix, alpha_H: float,
+                            f_GC: float = 0.0, phi: float = 0.0, lam_M: float = LAM_M,
+                            lam_L: float = LAM_L, htm_share: float = HTM_LABOR_TAX_SHARE,
+                            sigma: float = SIGMA) -> SteadyState:
+    """Steady state for a given total government-spending ratio s_G_total, split
+    into fixed composition fractions f_IG+f_GC+f_GT=1 of that total."""
+    s_IG, s_GC, s_GT = s_G_total * f_IG, s_G_total * f_GC, s_G_total * f_GT
+    return steady_state(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GT, tax_mix,
+                        theta_L, alpha_H, s_GC=s_GC, phi=phi, lam_M=lam_M, lam_L=lam_L,
+                        htm_share=htm_share, sigma=sigma)
+
+
+def calibrate(theta_N: float, delta: float, r: float, A: float, theta_G: float,
+              s_IG: float, s_GT: float, tax_mix, N_target: float, premium_M: float,
+              premium_L: float, s_GC: float = 0.0, phi: float = 0.0, lam_M: float = LAM_M,
+              lam_L: float = LAM_L, htm_share: float = HTM_LABOR_TAX_SHARE,
+              sigma: float = SIGMA) -> tuple:
+    """Choose theta_L (weight on leisure), theta_N2 (the secondary labor market's share
+    of income) and alpha_H (the CES weight of high-income labor) so that, in the steady
+    state, total hours equal N_target, w_M = premium_M * w_H and w_L = premium_L * w_M.
+    Returns (theta_L, theta_N2, alpha_H)."""
+    mix = _tax_mix(tax_mix)
+    lam_H, _, _ = _shares(lam_M, lam_L)
+    guess = {"x": None}
+
+    def resid(z):
+        sol = _ss_solve(theta_N, z[1], delta, r, A, theta_G, s_IG, s_GC, s_GT, mix,
+                        np.exp(z[0]), phi, lam_M, lam_L, htm_share, sigma, z[2],
+                        x0=guess["x"])
+        guess["x"] = sol["x"]
+        return [sol["N"] - N_target, sol["wM"] / sol["wH"] - premium_M,
+                sol["wL"] / sol["wM"] - premium_L]
+
+    # Start from equal hours per person: wage bills are then proportional to
+    # population share times wage.
+    bill_H, bill_M, bill_L = lam_H, lam_M * premium_M, lam_L * premium_M * premium_L
+    odds = (lam_H / lam_M) ** (1.0 / sigma) / premium_M  # alpha_H/(1-alpha_H)
+    z0 = (np.log(2.0), theta_N * bill_L / (bill_H + bill_M + bill_L), odds / (1.0 + odds))
+    z = _newton(resid, z0, tol=1e-12)
+    return float(np.exp(z[0])), float(z[1]), float(z[2])
 
 
 # --------------------------------------------------------------------------
-# 3. Log-linear dynamics (dynamic model type)
+# 2. Log-linear dynamics
 # --------------------------------------------------------------------------
 
-def _tank_eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
+def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     """Static block plus capital accumulation and the Euler return, at log-deviations
-    (k, c=optimizer consumption, kg) from `ss` and spending deviations u = (u_IG, u_GC,
-    u_GT), each a change in that part of G as a fraction of the steady state's G (so
-    a change can have its own composition); in levels; works for lam=0 too.
-    Solves aggregate hours N and the labor-tax rate tau_n by Newton's method on
-    lam*N^H + (1-lam)*N^O = N and the labor tax's revenue = f_N*G, and the consumer
-    price p = 1+tau_c by bisection on tau_c*C = f_C*G. The capital-tax rate is
-    f_K*G / (theta_K*Y), since rental income is theta_K*Y. The lump-sum tax is f_L*G
-    per person."""
-    lam, theta_L, phi = ss.lam, ss.theta_L, ss.phi
+    (k, c=high-income consumption, kg) from `ss` and spending deviations u = (u_IG,
+    u_GC, u_GT), each a change in that part of G as a fraction of the steady state's G;
+    in levels. Newton's method solves (log E_H, log E_M, log N2, tau_n, p): each type's
+    hours add up, the labor tax raises f_N*G and the consumption tax f_C*G. The
+    capital-tax rate is f_K*G / (theta_K*Y), since rental income is theta_K*Y. The
+    lump-sum tax is f_L*G per person."""
+    lam_H, lam_M, lam_L = ss.shares
+    theta_L, phi, h = ss.theta_L, ss.phi, ss.htm_share
     f_K, f_N, f_C, f_L = ss.tax_mix
-    K, CO, KG = ss.K * np.exp(k), ss.CO * np.exp(c), ss.KG * np.exp(kg)
+    K, CH, KG = ss.K * np.exp(k), ss.CH * np.exp(c), ss.KG * np.exp(kg)
     u_IG, u_GC, u_GT = u
     IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
     G = IG + GC + GT
-    kg_factor = KG ** ss.theta_G if (ss.theta_G > 0 and KG > 0) else 1.0
-    h_share = ss.htm_share
+    T = f_L * G
+    base_Y = ss.A * K ** ss.theta_K * (KG ** ss.theta_G if (ss.theta_G > 0 and KG > 0) else 1.0)
 
-    def block(N, tau_n):
-        Y = ss.A * K ** ss.theta_K * kg_factor * N ** ss.theta_N
-        w = ss.theta_N * Y / N
-        if lam > 0:
-            w_H = (1.0 - h_share * tau_n) * w
+    def block(x):
+        E_H, E_M, N2, tau_n, p = np.exp(x[0]), np.exp(x[1]), np.exp(x[2]), x[3], x[4]
+        N1, mH, mM = _primary(E_H, E_M, ss.sigma, ss.alpha_H)
+        Y = base_Y * N1 ** ss.theta_1 * N2 ** ss.theta_N2
+        wH, wM, wL = ss.theta_1 * Y / N1 * mH, ss.theta_1 * Y / N1 * mM, ss.theta_N2 * Y / N2
+        NM, CM = _htm_choice((1.0 - h * tau_n) * wM, -T, GC, theta_L, phi, p)
+        NL, CL = _htm_choice(wL, GT / lam_L - T, GC, theta_L, phi, p)
+        NH = 1.0 - theta_L * p * (CH + phi * GC) / ((1.0 - tau_n) * wH)
+        C = lam_H * CH + lam_M * CM + lam_L * CL
+        base = lam_H * wH * NH + h * lam_M * wM * NM
+        resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, lam_L * NL / N2 - 1.0,
+                 (tau_n * base - f_N * G) / ss.Y, ((p - 1.0) * C - f_C * G) / ss.Y]
+        return dict(Y=Y, wH=wH, wM=wM, wL=wL, tau_n=tau_n, p=p, NH=NH, NM=NM,
+                    NL=NL, CH=CH, CM=CM, CL=CL, C=C, resid=resid)
 
-            def htm(p):
-                return _htm_choice(w_H, GT, GC, lam, theta_L, phi, p, f_L * G)
-            p = 1.0
-            if f_C > 0:
-                # (p-1)*C = f_C*G, with C = lam*C^H(p) + (1-lam)*C^O; p <= hi since C^H >= 0.
-                lo, hi = 1.0, 1.0 + f_C * G / ((1.0 - lam) * CO)
-                for _ in range(100):
-                    p = 0.5 * (lo + hi)
-                    if (p - 1.0) * (lam * htm(p)[1] + (1.0 - lam) * CO) < f_C * G:
-                        lo = p
-                    else:
-                        hi = p
-            NH, CH = htm(p)
-        else:
-            p, NH, CH = 1.0 + f_C * G / CO, 0.0, 0.0
-            tau_n = f_N * G / (w * N)  # one household: wages are w*N
-        NO = 1.0 - theta_L * p * (CO + phi * GC) / ((1.0 - tau_n) * w)
-        resid_N = lam * NH + (1.0 - lam) * NO - N
-        # Labor-tax revenue, with aggregate hours N = (1-lam)*N^O + lam*N^H at the solution.
-        resid_tax = tau_n * w * (N - (1.0 - h_share) * lam * NH) - f_N * G
-        return Y, w, NH, CH, NO, tau_n, p, resid_N, resid_tax
-
-    N, tau_n = ss.N, ss.tau_n
-    if lam > 0:
-        x = np.array([N, tau_n])
-        for _ in range(100):
-            res = np.array(block(*x)[-2:])
-            if np.max(np.abs(res)) < 1e-15:
-                break
-            J = np.empty((2, 2))
-            for j, h in enumerate((1e-7 * x[0], 1e-7)):
-                xh = x.copy()
-                xh[j] += h
-                J[:, j] = (np.array(block(*xh)[-2:]) - res) / h
-            x = x - np.linalg.solve(J, res)
-        N, tau_n = x
-    else:
-        for _ in range(100):
-            resid = block(N, tau_n)[-2]
-            if abs(resid) < 1e-15:
-                break
-            h = 1e-7 * N
-            N -= resid / ((block(N + h, tau_n)[-2] - resid) / h)
-    Y, w, NH, CH, NO, tau_n, p, _, _ = block(N, tau_n)
-    tau_k = f_K * G / (ss.theta_K * Y)
-    C = lam * CH + (1.0 - lam) * CO
-    I = Y - C - IG - GC
-    return dict(Y=Y, N=N, NH=NH, CH=CH, NO=NO, C=C, I=I, w=w, tau_k=tau_k, tau_n=tau_n, p=p,
-                Knext=(1.0 - ss.delta) * K + I,
-                R=1.0 + (1.0 - tau_k) * ss.theta_K * Y / K - ss.delta)
+    x0 = (np.log(lam_H * ss.NH), np.log(lam_M * ss.NM), np.log(lam_L * ss.NL), ss.tau_n,
+          1.0 + ss.tau_c)
+    e = block(_newton(lambda x: block(x)["resid"], x0))
+    Y = e["Y"]
+    e["N"] = lam_H * e["NH"] + lam_M * e["NM"] + lam_L * e["NL"]
+    e["tau_k"] = f_K * G / (ss.theta_K * Y)
+    e["I"] = Y - e["C"] - IG - GC
+    e["Knext"] = (1.0 - ss.delta) * K + e["I"]
+    e["R"] = 1.0 + (1.0 - e["tau_k"]) * ss.theta_K * Y / K - ss.delta
+    return e
 
 
 STATE_ROWS = ("k", "c", "u_IG", "u_GC", "u_GT", "kg")  # rows of TransitionPath.state
+_PATH_VARS = ("Y", "N", "C", "I", "Knext", "R", "p", "NH", "NM", "NL", "CM", "CL",
+              "wH", "wM", "wL")
 
 
-def _tank_linearization(ss: SteadyState) -> dict:
-    """Numerical first-order coefficients of the model around `ss` (any lam and tax mix),
-    in the form `_solve_saddle_path` uses, plus a gradient row (w.r.t. the STATE_ROWS:
-    k, c, u_IG, u_GC, u_GT, kg) for each reported variable's log-deviation. The three
-    spending coefficients come as arrays, one entry per part of G.
+def _linearization(ss: SteadyState) -> dict:
+    """Numerical first-order coefficients of the model around `ss`, in the form
+    `_solve_saddle_path` uses, plus a gradient row (w.r.t. the STATE_ROWS: k, c, u_IG,
+    u_GC, u_GT, kg) for each reported variable's log-deviation. The three spending
+    coefficients come as arrays, one entry per part of G.
 
     Euler equation in logs: x_t + pi_t = x_{t+1} + pi_{t+1} - rho_{t+1}, with x the
-    optimizers' effective consumption, pi the consumer price 1+tau_c, rho the gross
-    after-tax return; pi and rho are linear in the state through their gradients."""
+    high-income households' effective consumption, pi the consumer price 1+tau_c, rho
+    the gross after-tax return; pi and rho are linear in the state through their
+    gradients."""
     h = 1e-6
     grads = {}
+    refs = {"Knext": ss.K, "R": 1.0 + ss.r, "p": 1.0 + ss.tau_c}
     for j, name in enumerate(STATE_ROWS):
         up, dn = np.zeros(6), np.zeros(6)
         up[j], dn[j] = h, -h
-        e_up = _tank_eval(ss, up[0], up[1], up[2:5], up[5])
-        e_dn = _tank_eval(ss, dn[0], dn[1], dn[2:5], dn[5])
-        for var in ("Y", "N", "NO", "C", "I", "Knext", "R", "p", "CH", "NH"):
-            if var in ("CH", "NH") and ss.lam == 0:
-                continue  # no hand-to-mouth households
-            if var == "NH" and ss.NH <= 0:
-                continue  # corner N^H=0: hours stay at 0 for small deviations
-            ref = {"Knext": ss.K, "R": 1.0 + ss.r, "p": 1.0 + ss.tau_c}.get(var)
-            ref = getattr(ss, var) if ref is None else ref
+        e_up = _eval(ss, up[0], up[1], up[2:5], up[5])
+        e_dn = _eval(ss, dn[0], dn[1], dn[2:5], dn[5])
+        for var in _PATH_VARS:
+            ref = refs[var] if var in refs else getattr(ss, var)
+            if ref <= 0:
+                continue  # hours at the corner 0 stay at 0 for small deviations
             grads.setdefault(var, np.zeros(6))[j] = \
                 (np.log(e_up[var] / ref) - np.log(e_dn[var] / ref)) / (2 * h)
 
-    X_O = ss.CO + ss.phi * ss.GC
-    a = ss.CO / X_O
-    b = np.array([0.0, ss.phi * ss.G / X_O, 0.0])  # effective consumption moves with Gᶜ only
+    X_H = ss.CH + ss.phi * ss.GC
+    a = ss.CH / X_H
+    b = np.array([0.0, ss.phi * ss.G / X_H, 0.0])  # effective consumption moves with Gᶜ only
     F, P, Phi = grads["R"], grads["p"], grads["Knext"]
     A0 = a + P[1]  # coefficient on c_t
     return dict(a=a, b=b, grads=grads,
@@ -631,21 +560,27 @@ def _solve_saddle_path(Phi_kk: float, Phi_kc: float, Phi_ku: np.ndarray, Phi_k_k
 @dataclass
 class TransitionPath:
     years: np.ndarray
-    Y: np.ndarray  # % deviation from the steady state being linearized around
+    # % deviations from the steady state being linearized around
+    Y: np.ndarray
     C: np.ndarray
     I: np.ndarray
     K: np.ndarray
     KG: np.ndarray
-    N: np.ndarray
-    W: np.ndarray
+    N: np.ndarray    # total hours
+    W: np.ndarray    # average wage
+    WH: np.ndarray   # wage of each household type
+    WM: np.ndarray
+    WL: np.ndarray
     G: np.ndarray
     r_bp: np.ndarray  # real interest rate, deviation in basis points (annualized)
-    # Two household types only (lam > 0); None otherwise. Per-capita, % deviations.
-    CO: Optional[np.ndarray] = None
-    CH: Optional[np.ndarray] = None
-    NO: Optional[np.ndarray] = None
-    NH: Optional[np.ndarray] = None
-    # Deviations (k, optimizers' c, u_IG, u_GC, u_GT, kg) -- see STATE_ROWS -- from the
+    # Per-capita consumption and hours of each household type.
+    CH: np.ndarray
+    CM: np.ndarray
+    CL: np.ndarray
+    NH: np.ndarray
+    NM: np.ndarray
+    NL: np.ndarray
+    # Deviations (k, high-income c, u_IG, u_GC, u_GT, kg) -- see STATE_ROWS -- from the
     # steady state the path is linearized around, shape (6, T): the input to
     # `household_outcomes`.
     state: Optional[np.ndarray] = None
@@ -657,8 +592,7 @@ def simulate_transition(ss_ref: SteadyState, u_path: np.ndarray,
     `ss_ref`, given an exogenous path of spending deviations `u_path`, shape (n, 3): the
     changes in (IG, GC, GT), each as a fraction of ss_ref's G, padded with zeros
     afterwards; and initial capital log-deviations k0/kg0."""
-    tank = ss_ref.lam > 0
-    coeffs = _tank_linearization(ss_ref)
+    coeffs = _linearization(ss_ref)
 
     u_path = np.asarray(u_path, dtype=float).reshape(-1, 3)
     u_full = np.zeros((T_sim, 3))
@@ -671,38 +605,29 @@ def simulate_transition(ss_ref: SteadyState, u_path: np.ndarray,
                                coeffs["coef_u0"], k0, u_full, kg_full_ext,
                                coef_k0=coeffs["coef_k0"], coef_kg0=coeffs["coef_kg0"])
     kg_full = kg_full_ext[:T_sim]
-    x = coeffs["a"] * c + u_full @ coeffs["b"]  # effective consumption C + phi*GC (optimizers)
-
     state = np.vstack([k, c, u_full.T, kg_full])
     gr = coeffs["grads"]
-    y, n, i, c_agg = gr["Y"] @ state, gr["N"] @ state, gr["I"] @ state, gr["C"] @ state
-    x = x + gr["p"] @ state  # marginal utility of a unit of spending: (C^O + phi*GC)*p
-    extra = {}
-    if tank:
-        extra = dict(CO=100.0 * c, CH=100.0 * (gr["CH"] @ state), NO=100.0 * (gr["NO"] @ state),
-                     NH=100.0 * (gr["NH"] @ state) if "NH" in gr else np.zeros(T_sim))
-    w = y - n  # wage = MPL, log-deviation
 
-    c_pct = 100.0 * c_agg
-    y_pct = 100.0 * y
-    i_pct = 100.0 * i
-    k_pct = 100.0 * k
-    kg_pct = 100.0 * kg_full
-    n_pct = 100.0 * n
-    w_pct = 100.0 * w
-    g_pct = 100.0 * np.log1p(u_full.sum(axis=1))  # total G, % deviation
+    def dev(var):  # % log-deviation; hours at the corner 0 stay at 0
+        return 100.0 * (gr[var] @ state) if var in gr else np.zeros(T_sim)
 
+    # Marginal utility of a unit of spending: (C^H + phi*GC)*p.
+    x = coeffs["a"] * c + u_full @ coeffs["b"] + gr["p"] @ state
     r_dev_bp = np.zeros_like(c)
     r_dev_bp[:-1] = 10000.0 * (1.0 + ss_ref.r) * (x[1:] - x[:-1])
     r_dev_bp[-1] = r_dev_bp[-2]
 
-    years = np.arange(T_sim)
-    return TransitionPath(years=years, Y=y_pct, C=c_pct, I=i_pct, K=k_pct, KG=kg_pct, N=n_pct,
-                           W=w_pct, G=g_pct, r_bp=r_dev_bp, state=state, **extra)
+    Y, N = dev("Y"), dev("N")
+    return TransitionPath(
+        years=np.arange(T_sim), Y=Y, C=dev("C"), I=dev("I"), K=100.0 * k, KG=100.0 * kg_full,
+        N=N, W=Y - N, WH=dev("wH"), WM=dev("wM"), WL=dev("wL"),  # average wage: theta_N*Y/N
+        G=100.0 * np.log1p(u_full.sum(axis=1)), r_bp=r_dev_bp,
+        CH=100.0 * c, CM=dev("CM"), CL=dev("CL"), NH=dev("NH"), NM=dev("NM"), NL=dev("NL"),
+        state=state)
 
 
 # --------------------------------------------------------------------------
-# 4. Convenience: a full "policy experiment" bundling steady states + path
+# 3. Convenience: a full "policy experiment" bundling steady states + path
 # --------------------------------------------------------------------------
 
 @dataclass
@@ -714,34 +639,25 @@ class PolicyExperiment:
     multiplier_impact: Optional[float]
 
 
-def run_experiment(theta_N: float, delta: float, r: float, A: float, theta_G: float,
-                    s_G_old: float, s_G_new: float, f_IG: float, f_GT: float,
-                    N_target: float, financing: Financing,
-                    permanent: bool, duration_years: int = 4, T_sim: int = 300,
-                    f_GC: float = 0.0, phi: float = 0.0, lam: float = 0.0,
-                    theta_L: Optional[float] = None,
-                    f_new: Optional[tuple] = None,
-                    htm_share: float = HTM_LABOR_TAX_SHARE) -> PolicyExperiment:
+def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: float,
+                   theta_G: float, s_G_old: float, s_G_new: float, f_IG: float, f_GT: float,
+                   theta_L: float, alpha_H: float, financing: Financing, permanent: bool,
+                   duration_years: int = 4, T_sim: int = 300, f_GC: float = 0.0,
+                   phi: float = 0.0, lam_M: float = LAM_M, lam_L: float = LAM_L,
+                   f_new: Optional[tuple] = None, htm_share: float = HTM_LABOR_TAX_SHARE,
+                   sigma: float = SIGMA) -> PolicyExperiment:
     """Full comparative-steady-state + transition-path experiment for a change in total
     government spending from s_G_old, with composition fractions (f_IG, f_GC, f_GT), to
     s_G_new, with composition f_new = (f_IG, f_GC, f_GT) of the new total (by default
     the same fractions). A temporary change raises each part of G by its change between
-    the two steady states. theta_L is calibrated so that hours hit N_target at s_G_old,
-    unless a theta_L is given."""
+    the two steady states."""
     mix = _tax_mix(financing)
-    if theta_L is None:
-        s_IG_old, s_GC_old, s_GT_old = s_G_old * f_IG, s_G_old * f_GC, s_G_old * f_GT
-        theta_L = calibrate_theta_L(theta_N, delta, r, A, theta_G, s_IG_old, s_GT_old,
-                                     mix, N_target, s_GC=s_GC_old, phi=phi, lam=lam,
-                                     htm_share=htm_share)
-
-    ss_old = steady_state_for_policy(theta_N, delta, r, A, theta_G, s_G_old, f_IG, f_GT,
-                                       theta_L, mix, f_GC=f_GC, phi=phi, lam=lam,
-                                       htm_share=htm_share)
+    common = dict(phi=phi, lam_M=lam_M, lam_L=lam_L, htm_share=htm_share, sigma=sigma)
+    ss_old = steady_state_for_policy(theta_N, theta_N2, delta, r, A, theta_G, s_G_old, f_IG,
+                                     f_GT, theta_L, mix, alpha_H, f_GC=f_GC, **common)
     nf_IG, nf_GC, nf_GT = (f_IG, f_GC, f_GT) if f_new is None else f_new
-    ss_new = steady_state_for_policy(theta_N, delta, r, A, theta_G, s_G_new, nf_IG, nf_GT,
-                                       theta_L, mix, f_GC=nf_GC, phi=phi, lam=lam,
-                                       htm_share=htm_share)
+    ss_new = steady_state_for_policy(theta_N, theta_N2, delta, r, A, theta_G, s_G_new, nf_IG,
+                                     nf_GT, theta_L, mix, alpha_H, f_GC=nf_GC, **common)
 
     dY = ss_new.Y - ss_old.Y
     dG = ss_new.G - ss_old.G
@@ -763,96 +679,92 @@ def run_experiment(theta_N: float, delta: float, r: float, A: float, theta_G: fl
     path = simulate_transition(ss_ref, u_path, k0=k0, kg0=kg0, T_sim=T_sim)
 
     Y_level_0 = ss_ref.Y * float(np.exp(path.Y[0] / 100.0))
-    dY0 = Y_level_0 - ss_old.Y
-    dG0 = ss_new.G - ss_old.G
-    multiplier_impact = dY0 / dG0 if abs(dG0) > 1e-12 else float("nan")
+    multiplier_impact = (Y_level_0 - ss_old.Y) / dG if abs(dG) > 1e-12 else float("nan")
 
-    def shift(field_ref, X_ref, X_old):
-        return field_ref + 100.0 * np.log(X_ref / X_old)
-
-    path.Y = shift(path.Y, ss_ref.Y, ss_old.Y)
-    path.C = shift(path.C, ss_ref.C, ss_old.C)
-    path.I = shift(path.I, ss_ref.I, ss_old.I)
-    path.K = shift(path.K, ss_ref.K, ss_old.K)
-    if ss_ref.KG > 0 and ss_old.KG > 0:
-        path.KG = shift(path.KG, ss_ref.KG, ss_old.KG)
-    else:
-        path.KG = np.zeros_like(path.KG)
-    path.N = shift(path.N, ss_ref.N, ss_old.N)
-    path.W = shift(path.W, ss_ref.w, ss_old.w)
+    # Re-express every path as a % deviation from ss_old. A level of 0 (hours at the
+    # corner) has no % deviation; such a path is shown as 0.
+    for field, attr in (("Y", "Y"), ("C", "C"), ("I", "I"), ("K", "K"), ("KG", "KG"),
+                        ("N", "N"), ("W", "w"), ("WH", "wH"), ("WM", "wM"), ("WL", "wL"),
+                        ("CH", "CH"), ("CM", "CM"), ("CL", "CL"),
+                        ("NH", "NH"), ("NM", "NM"), ("NL", "NL")):
+        X_ref, X_old = getattr(ss_ref, attr), getattr(ss_old, attr)
+        if X_ref > 0 and X_old > 0:
+            setattr(path, field, getattr(path, field) + 100.0 * np.log(X_ref / X_old))
+        else:
+            setattr(path, field, np.zeros_like(path.Y))
     if permanent:
         path.G = np.full_like(path.G, 100.0 * np.log(ss_new.G / ss_old.G))
     else:
-        path.G = shift(path.G, ss_ref.G, ss_old.G)
-    if lam > 0:
-        path.CO = shift(path.CO, ss_ref.CO, ss_old.CO)
-        path.CH = shift(path.CH, ss_ref.CH, ss_old.CH)
-        path.NO = shift(path.NO, ss_ref.NO, ss_old.NO)
-        # N^H can sit at the corner 0, where a % deviation is undefined.
-        path.NH = shift(path.NH, ss_ref.NH, ss_old.NH) if (ss_ref.NH > 0 and ss_old.NH > 0) \
-            else np.zeros_like(path.NH)
+        path.G = path.G + 100.0 * np.log(ss_ref.G / ss_old.G)
 
     return PolicyExperiment(ss_old=ss_old, ss_new=ss_new, path=path,
-                             multiplier_long_run=multiplier_long_run,
-                             multiplier_impact=multiplier_impact)
+                            multiplier_long_run=multiplier_long_run,
+                            multiplier_impact=multiplier_impact)
 
 
 # --------------------------------------------------------------------------
-# 4b. Policy performance: incomes, inequality, and welfare along a path
+# 4. Policy performance: incomes, inequality, and welfare along a path
 # --------------------------------------------------------------------------
 
 def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
     """Levels of output, prices, and each household type's incomes, consumption, and
-    hours along a path. `state` holds the deviations (k, optimizers' c, u_IG, u_GC,
+    hours along a path. `state` holds the deviations (k, high-income c, u_IG, u_GC,
     u_GT, kg) from `ss` (see STATE_ROWS), one column per year (TransitionPath.state);
-    each year's static block is solved
-    exactly. Incomes are per person: market labor and capital income (before tax), and
-    disposable income = the right-hand side of each household's budget constraint, net
-    of the lump-sum tax T (spent on consumption including the consumption tax, and on
-    investment).
-    With lam=0 everyone is an optimizer, who then also receives the cash transfer."""
-    lam = ss.lam
+    each year's static block is solved exactly. Incomes are per person: market labor
+    and capital income (before tax), and disposable income = the right-hand side of
+    each household's budget constraint, net of the lump-sum tax T (spent on
+    consumption including the consumption tax, and on investment)."""
+    lam_H, lam_M, lam_L = ss.shares
+    h = ss.htm_share
     rows = []
     for k, c, u_IG, u_GC, u_GT, kg in np.asarray(state).T:
-        e = _tank_eval(ss, k, c, (u_IG, u_GC, u_GT), kg)
+        e = _eval(ss, k, c, (u_IG, u_GC, u_GT), kg)
         K = ss.K * np.exp(k)
         IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
         tau_k, tau_n = e["tau_k"], e["tau_n"]
-        tau_nH = ss.htm_share * tau_n
         R = ss.theta_K * e["Y"] / K  # rental rate of capital
-        KO = K / (1.0 - lam)  # capital per optimizer
-        T = ss.tax_mix[3] * (IG + GC + GT)  # lump-sum tax per person
+        KH = K / lam_H               # capital per high-income household
+        T = ss.tax_mix[3] * (IG + GC + GT)
+        wH, wM, wL = e["wH"], e["wM"], e["wL"]
         rows.append(dict(
-            Y=e["Y"], N=e["N"], w=e["w"], R=R, tau_k=tau_k, tau_n=tau_n,
-            tau_nH=tau_nH if lam > 0 else np.nan, tau_c=e["p"] - 1.0, T=T,
+            Y=e["Y"], N=e["N"], wH=wH, wM=wM, wL=wL,
+            w=ss.theta_N * e["Y"] / e["N"], R=R, tau_k=tau_k, tau_n=tau_n,
+            tau_nM=h * tau_n, tau_c=e["p"] - 1.0, T=T,
             G=IG + GC + GT, IG=IG, GC=GC, GT=GT,
-            CO=ss.CO * np.exp(c), NO=e["NO"],
-            CH=e["CH"] if lam > 0 else np.nan, NH=e["NH"] if lam > 0 else np.nan,
-            labor=e["w"] * e["N"], capital=R * K,
-            labor_O=e["w"] * e["NO"], capital_O=R * KO,
-            labor_H=e["w"] * e["NH"] if lam > 0 else np.nan,
-            income_O=(1.0 - tau_n) * e["w"] * e["NO"] + (1.0 - tau_k) * R * KO
-                     + (GT if lam == 0 else 0.0) - T,
-            income_H=(1.0 - tau_nH) * e["w"] * e["NH"] + GT / lam - T if lam > 0 else np.nan,
+            CH=e["CH"], CM=e["CM"], CL=e["CL"], NH=e["NH"], NM=e["NM"], NL=e["NL"],
+            labor=ss.theta_N * e["Y"], capital=R * K,
+            labor_H=wH * e["NH"], labor_M=wM * e["NM"], labor_L=wL * e["NL"],
+            capital_H=R * KH,
+            income_H=(1.0 - tau_n) * wH * e["NH"] + (1.0 - tau_k) * R * KH - T,
+            income_M=(1.0 - h * tau_n) * wM * e["NM"] - T,
+            income_L=wL * e["NL"] + GT / lam_L - T,
         ))
     out = {key: np.array([row[key] for row in rows]) for key in rows[0]}
-    out["lam"] = lam
+    out["shares"] = ss.shares
     return out
 
 
-def two_group_gini(lam: float, y_H: np.ndarray, y_O: np.ndarray) -> np.ndarray:
-    """Gini coefficient of a population with two groups (shares lam and 1-lam) whose
-    members have incomes y_H and y_O: lam*(1-lam)*|y_O - y_H| / mean income."""
-    mean = lam * y_H + (1.0 - lam) * y_O
-    return lam * (1.0 - lam) * np.abs(y_O - y_H) / mean
+def gini(shares, incomes) -> np.ndarray:
+    """Gini coefficient of a population of groups with the given population shares
+    whose members have the given incomes (scalars or arrays, one per group):
+    sum_i sum_j s_i*s_j*|y_i - y_j| / (2 * mean income)."""
+    mean = sum(s * y for s, y in zip(shares, incomes))
+    total = sum(si * sj * np.abs(yi - yj)
+                for si, yi in zip(shares, incomes) for sj, yj in zip(shares, incomes))
+    return total / (2.0 * mean)
 
 
 def period_utility(C, N, GC, theta_L: float, phi: float):
-    """u = ln(C + phi*GC) + theta_L*ln(1-N), the same for both household types."""
+    """u = ln(C + phi*GC) + theta_L*ln(1-N), the same for every household type."""
     return np.log(C + phi * GC) + theta_L * np.log(1.0 - N)
 
 
 WELFARE_LAST_YEAR = 100  # welfare sums years 0..100, then holds year 100 forever
+
+
+def _welfare_types(bench: dict, out: dict) -> list:
+    """Household types present (population share above 0) in both economies."""
+    return [i for i, sb, so in zip(TYPES, bench["shares"], out["shares"]) if sb > 0 and so > 0]
 
 
 def welfare_gains(bench: dict, out: dict, beta: float, theta_L: float, phi: float,
@@ -862,11 +774,10 @@ def welfare_gains(bench: dict, out: dict, beta: float, theta_L: float, phi: floa
     single column): the permanent % change in benchmark private consumption that would
     give a household the same lifetime utility as the path. Lifetime utility discounts
     with beta, sums years 0 to `last_year`, and holds year `last_year` forever after;
-    long_run=True uses year `last_year` only (steady state vs steady state). Returns gains for optimizers "O", hand-to-mouth
-    households "H" (when both have lam>0), and "all": one common % change for everyone
-    that gives the same population-weighted (with out's lam) lifetime utility."""
-    types = ["O", "H"] if (out["lam"] > 0 and bench["lam"] > 0) else ["O"]
-
+    long_run=True uses year `last_year` only (steady state vs steady state). Returns
+    gains for each household type "H", "M", "L" present in both economies, and "all":
+    one common % change for everyone that gives the same population-weighted (with
+    out's shares) lifetime utility."""
     def avg_u(i):  # (1-beta) * lifetime utility, i.e. its per-year equivalent
         u = period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi)[:last_year + 1]
         if long_run:
@@ -874,7 +785,8 @@ def welfare_gains(bench: dict, out: dict, beta: float, theta_L: float, phi: floa
         disc = beta ** np.arange(len(u))
         return (1.0 - beta) * np.sum(disc * u) + beta ** len(u) * u[-1]
 
-    gains = consumption_equivalent(bench, {i: avg_u(i) for i in types}, out["lam"], theta_L, phi)
+    target = {i: avg_u(i) for i in _welfare_types(bench, out)}
+    gains = consumption_equivalent(bench, target, out["shares"], theta_L, phi)
     return {k: float(v) for k, v in gains.items()}
 
 
@@ -882,16 +794,20 @@ def period_welfare_gains(bench: dict, out: dict, theta_L: float, phi: float) -> 
     """Each year's utility along the path `out` as a consumption-equivalent % gain over
     the steady state `bench`: the % change in benchmark private consumption that gives
     the same utility as that year. Same conversion as welfare_gains, year by year."""
-    types = ["O", "H"] if (out["lam"] > 0 and bench["lam"] > 0) else ["O"]
-    target = {i: period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi) for i in types}
-    return consumption_equivalent(bench, target, out["lam"], theta_L, phi)
+    target = {i: period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi)
+              for i in _welfare_types(bench, out)}
+    return consumption_equivalent(bench, target, out["shares"], theta_L, phi)
 
 
-def consumption_equivalent(bench: dict, target: dict, lam: float, theta_L: float, phi: float) -> dict:
-    """Converts per-year utility levels `target` ("O", and "H" with two types; scalars or
-    arrays) into % changes in `bench`'s private consumption giving the same utility, plus
-    "all": one common % change for everyone giving the same population-weighted (with
-    lam) utility."""
+def consumption_equivalent(bench: dict, target: dict, shares, theta_L: float,
+                           phi: float) -> dict:
+    """Converts per-year utility levels `target` (keyed by household type "H", "M", "L";
+    scalars or arrays) into % changes in `bench`'s private consumption giving the same
+    utility, plus "all": one common % change for everyone giving the same
+    population-weighted (with `shares`, over the types in `target`) utility."""
+    weight = dict(zip(TYPES, shares))
+    total = sum(weight[i] for i in target)
+
     def bench_u(i, mu):
         return period_utility(bench["C" + i][0] * (1.0 + mu), bench["N" + i][0],
                               bench["GC"][0], theta_L, phi)
@@ -900,14 +816,11 @@ def consumption_equivalent(bench: dict, target: dict, lam: float, theta_L: float
     for i, u in target.items():
         x = np.exp(u - theta_L * np.log(1.0 - bench["N" + i][0])) - phi * bench["GC"][0]
         gains[i] = 100.0 * (x / bench["C" + i][0] - 1.0)
-    if len(target) == 1:
-        gains["all"] = gains["O"]
-        return gains
 
-    goal = np.asarray(lam * target["H"] + (1.0 - lam) * target["O"], dtype=float)
+    goal = np.asarray(sum(weight[i] * target[i] for i in target) / total, dtype=float)
 
     def excess(mu):
-        return lam * bench_u("H", mu) + (1.0 - lam) * bench_u("O", mu) - goal
+        return sum(weight[i] * bench_u(i, mu) for i in target) / total - goal
 
     # Bisection on every element at once; a year with no valid allocation stays nan.
     lo, hi = np.full(goal.shape, -1.0 + 1e-12), np.ones(goal.shape)
