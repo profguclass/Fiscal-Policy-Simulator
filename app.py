@@ -1130,6 +1130,17 @@ except RuntimeError as exc:  # raised by _solve_saddle_path only
 st.title(L("Fiscal Policy PBL Simulator 2.0", "재정정책 PBL 시뮬레이터 2.0"))
 st.caption(L("Public Economics · Prof. Dr. Gyun Cheol Gu", "공공경제학 · 구균철 교수"))
 
+
+def to_other_language():
+    """The link under the title: the same switch as the Control Panel's language choice."""
+    st.session_state["lang"] = "en" if st.session_state["lang"] == "ko" else "ko"
+    switch_language()
+
+
+st.button(L("🌐 한국어로 보기", "🌐 View in English"), on_click=to_other_language,
+          help=L("Switch the page to Korean; the Control Panel keeps its settings.",
+                 "페이지를 영어로 바꿉니다. 제어판의 설정은 그대로 유지됩니다."))
+
 if error:
     st.error(L("These parameters don't yield a valid equilibrium: ",
                "이 모수에서는 유효한 균형이 존재하지 않습니다: ") + explain_failure(error))
