@@ -70,8 +70,22 @@ both, and compares the multipliers.
   (B)-(A) in Year0 ME.
   Bar charts compare them.
 
-An Appendix, opened in a separate window, tells the model agent by agent, with
-the equations in boxes.
+An Appendix, opened in a separate window and available in English and Korean,
+tells the model agent by agent, first in words and then with the equations in
+boxes:
+
+| Section | Contents |
+|---|---|
+| A.1 | The cast and the symbols |
+| A.2 | Firms: production, the CES primary labor market, wages and the rental rate |
+| A.3 | High-income households: utility, budget, first-order conditions, Euler equation |
+| A.4 | Middle- and low-income households: budgets and the hours rule |
+| A.5 | Government: spending, public capital and the four taxes |
+| A.6 | Market clearing: adding up the households and the goods market |
+| A.7 | Steady state, calibration targets, why δ = 10%, the transition |
+| A.8 | Every number in the default benchmark, with its panel item and source |
+| A.9 | How the app solves the model: steady state, which economies are compared, the saddle path |
+| A.10 | What the app reports: incomes, ratios, the Gini, welfare and multipliers |
 
 ## The model, briefly
 
@@ -96,20 +110,50 @@ the equations in boxes.
 - **Spending.** Public investment accumulates into public capital. In-kind transfer
   uses up output and is valued by households through φ. Cash transfer only moves
   income to households.
-- **Solution.** Steady states are solved exactly. Transition paths come from
-  log-linearizing around the steady state and solving the saddle path by
-  eigen-decomposition. The linearization is numerical.
+- **Solution.** Steady states are solved exactly by Newton's method, to about 13
+  decimal places; if none exists (a tax rate would have to reach 100%, or a household
+  would have nothing to consume), the app says so and explains why. Transition paths
+  come from log-linearizing around the destination steady state, numerically, and
+  solving the saddle path by eigen-decomposition (Blanchard–Kahn): private capital
+  is the state, high-income consumption the forward-looking choice, and the three
+  parts of spending the forcing. A temporary change applies to G/Y only; every other
+  setting is permanent. If the path cannot be computed at extreme tax rates, the
+  steady-state comparisons and long-run multipliers are still shown.
 - **Incomes, inequality and welfare.** Each year's levels come from solving the
-  static equations exactly along the path. Welfare is measured as a
-  consumption-equivalent index (benchmark = 100), valued with the current φ.
+  static equations exactly along the path. Market income is labor plus capital
+  income before taxes and transfers; disposable income is the right-hand side of each
+  budget. The Gini is computed over the three groups,
+  Σᵢ Σⱼ λⁱλʲ |yⁱ − yʲ| / (2ȳ), so it ignores inequality within each group and runs
+  below survey Ginis. Welfare is measured as a consumption-equivalent index
+  (benchmark = 100), valued with the current φ: the permanent % change in benchmark
+  consumption, hours unchanged, that gives the same utility.
   Accumulated welfare is discounted with β = 1/(1+r), adds up years 0 to 100 and
   counts year 100 for every year after that.
 
-The labor share (θ_N = 0.58) and depreciation (δ = 10%) are fixed. In the default
-benchmark the leisure weight, the secondary market's share θ₂ and the skill weight are
-calibrated so that hours are one third of time, wᴹ = ½·wᴴ and wᴸ = ½·wᴹ; the real
-interest rate (r ≈ 2.69%) so that C/Y = 50%; and TFP Ā so that GDP is ₩3,000 trillion.
-These stay fixed for every other setting.
+### Fixed and calibrated parameters
+
+| Parameter | Value | Kind | Target or source |
+|---|---|---|---|
+| θ_N = θ₁ + θ₂ | 0.58 | Fixed | Korea's adjusted labor share |
+| θ_K | 0.42 | Fixed | 1 − θ_N |
+| σ | 1.4 | Fixed | Elasticity of substitution between H and M labor (Katz–Murphy) |
+| δ | 0.10 | Fixed | Depreciation plus trend growth; gives (K + Kᴳ)/Y = 3.2 |
+| θ_L | 1.231 | Calibrated | Hours N = 1/3 |
+| θ₁, θ₂ | 0.520, 0.060 | Calibrated | wᴸ = ½·wᴹ |
+| α | 0.497 | Calibrated | wᴹ = ½·wᴴ |
+| r | 2.69% (β = 0.974) | Calibrated | C/Y = 50%, from r = δ(1 − τᵏ)θ_K/(I/Y) − δ with I/Y = 0.26 |
+| Ā | 229.2 | Calibrated | GDP = ₩3,000 trillion |
+| K̄ᴳ | ₩900 trillion | Calibrated | Half the benchmark's public capital |
+
+Calibrated values are found once, in the default benchmark, and then held fixed for
+every other setting, so a change on the panel shows up as a real change in hours,
+wages and output instead of being undone by recalibration.
+
+The resulting benchmark has private capital ₩7,800 trillion (2.6 × GDP), public
+capital ₩1,800 trillion, private investment ₩780 trillion and consumption ₩1,500
+trillion. The balancing tax rates are τᵏ = 21.4%, τⁿ = 39.2% (19.6% for middle- and
+7.8% for low-income households) and τᶜ = 12.0%. Hours per person are 0.35, 0.38 and
+0.25 for high-, middle- and low-income households.
 
 ## What's inside
 
