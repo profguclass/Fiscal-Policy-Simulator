@@ -397,38 +397,40 @@ def benchmark_dialog():
                "유지되며 다른 사용자에게는 영향을 주지 않습니다."))
     k = lambda name: f"bench_{name}_{st.session_state['reset_version']}"
     st.markdown(L("**A. Public expenditures**", "**A. 정부지출**"))
-    s_G_b = st.slider(L("A1. Government Size: G/Y (%)", "A1. 정부 규모: G/Y (%)"), 10.0, 49.0,
-                      bench["s_G"], 1.0, key=k("s_G"))
-    st.markdown(L("A2. Composition of expenditure (%)", "A2. 세출 구성 (%)"))
-    c1, c2, c3 = st.columns(3)
-    f_IG = c1.number_input(L("Investment Iᴳ (%)", "투자 Iᴳ (%)"), 0.0, 100.0, bench["f_IG"], 5.0,
-                           key=k("f_IG"))
-    f_GC = c2.number_input(L("In-kind Gᶜ (%)", "현물 Gᶜ (%)"), 0.0, 100.0, bench["f_GC"], 5.0,
-                           key=k("f_GC"))
-    f_GT = c3.number_input(L("Cash Gᵀ (%)", "현금 Gᵀ (%)"), 0.0, 100.0, bench["f_GT"], 5.0,
-                           key=k("f_GT"))
-    gtM_b = st.number_input(L("A3. Cash transfer to middle income (% of Gᵀ)",
-                              "A3. 중간소득 가계에 대한 현금이전 (Gᵀ 대비 %)"),
-                            0.0, 100.0, float(bench.get("gtM", DEFAULT_BENCH["gtM"])), 5.0,
-                            key=k("gtM"))
-    st.markdown(L("**B. Public revenues**", "**B. 정부수입**"))
-    st.markdown(L("B1. Composition of revenue (%)", "B1. 세입 구성 (%)"))
-    c1, c2, c3, c4 = st.columns(4)
-    f_N = c1.number_input(L("Labor (%)", "노동소득세 (%)"), 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
-    f_K = c2.number_input(L("Capital (%)", "자본소득세 (%)"), 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
-    f_C = c3.number_input(L("Consumption (%)", "소비세 (%)"), 0.0, 100.0, bench["f_C"], 5.0,
-                          key=k("f_C"))
-    f_L = c4.number_input(L("Lump-sum (%)", "정액세 (%)"), 0.0, 100.0, bench["f_L"], 5.0,
-                          key=k("f_L"))
-    htm_b = st.number_input(L("B2. Middle-income labor-tax rate, h (% of high-income τⁿ)",
-                              "B2. 중간소득 가계의 노동소득세율, h (고소득 가계 τⁿ 대비 %)"),
-                            0.0, 100.0, bench["htm"], 5.0, key=k("htm"))
-    htmL_b = st.number_input(L("B3. Low-income labor-tax rate, hᴸ (% of high-income τⁿ)",
-                               "B3. 저소득 가계의 노동소득세율, hᴸ (고소득 가계 τⁿ 대비 %)"),
-                             0.0, 100.0, float(bench.get("htmL", DEFAULT_BENCH["htmL"])), 5.0,
-                             key=k("htmL"))
     with st.container(border=True):
-        st.markdown(L("**D. Exogenous parameters**", "**D. 외생 모수**"))
+        s_G_b = st.slider(L("A1. Government Size: G/Y (%)", "A1. 정부 규모: G/Y (%)"), 10.0, 49.0,
+                          bench["s_G"], 1.0, key=k("s_G"))
+        st.markdown(L("A2. Composition of expenditure (%)", "A2. 세출 구성 (%)"))
+        c1, c2, c3 = st.columns(3)
+        f_IG = c1.number_input(L("Investment Iᴳ (%)", "투자 Iᴳ (%)"), 0.0, 100.0, bench["f_IG"], 5.0,
+                               key=k("f_IG"))
+        f_GC = c2.number_input(L("In-kind Gᶜ (%)", "현물 Gᶜ (%)"), 0.0, 100.0, bench["f_GC"], 5.0,
+                               key=k("f_GC"))
+        f_GT = c3.number_input(L("Cash Gᵀ (%)", "현금 Gᵀ (%)"), 0.0, 100.0, bench["f_GT"], 5.0,
+                               key=k("f_GT"))
+        gtM_b = st.number_input(L("A3. Cash transfer to middle income (% of Gᵀ)",
+                                  "A3. 중간소득 가계에 대한 현금이전 (Gᵀ 대비 %)"),
+                                0.0, 100.0, float(bench.get("gtM", DEFAULT_BENCH["gtM"])), 5.0,
+                                key=k("gtM"))
+    st.markdown(L("**B. Public revenues**", "**B. 정부수입**"))
+    with st.container(border=True):
+        st.markdown(L("B1. Composition of revenue (%)", "B1. 세입 구성 (%)"))
+        c1, c2, c3, c4 = st.columns(4)
+        f_N = c1.number_input(L("Labor (%)", "노동소득세 (%)"), 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
+        f_K = c2.number_input(L("Capital (%)", "자본소득세 (%)"), 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
+        f_C = c3.number_input(L("Consumption (%)", "소비세 (%)"), 0.0, 100.0, bench["f_C"], 5.0,
+                              key=k("f_C"))
+        f_L = c4.number_input(L("Lump-sum (%)", "정액세 (%)"), 0.0, 100.0, bench["f_L"], 5.0,
+                              key=k("f_L"))
+        htm_b = st.number_input(L("B2. Middle-income labor-tax rate, h (% of high-income τⁿ)",
+                                  "B2. 중간소득 가계의 노동소득세율, h (고소득 가계 τⁿ 대비 %)"),
+                                0.0, 100.0, bench["htm"], 5.0, key=k("htm"))
+        htmL_b = st.number_input(L("B3. Low-income labor-tax rate, hᴸ (% of high-income τⁿ)",
+                                   "B3. 저소득 가계의 노동소득세율, hᴸ (고소득 가계 τⁿ 대비 %)"),
+                                 0.0, 100.0, float(bench.get("htmL", DEFAULT_BENCH["htmL"])), 5.0,
+                                 key=k("htmL"))
+    st.markdown(L("**D. Exogenous parameters**", "**D. 외생 모수**"))
+    with st.container(border=True):
         phi_b = st.slider(L("D1. Value of in-kind transfer Gᶜ, φ", "D1. 현물이전 Gᶜ의 가치, φ"),
                           0.0, 1.0, bench["phi"], 0.05, key=k("phi"))
         c1, c2 = st.columns(2)
