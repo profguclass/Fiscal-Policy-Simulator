@@ -586,8 +586,10 @@ def render(ko=False):
     st.markdown(T(
         """
     **What the government does.** The government sets its total spending as a share of
-    output (Control Panel item A1) and divides it into its three parts (item A2); item C changes
-    that share, permanently or for a few years. Its total spending each year is exactly
+    output (Control Panel item A1) and divides it into its three parts (item A2). Item C
+    changes that share by C1 percentage points, permanently or for a few years (item C2), and
+    item C3 splits the change across the three parts (left at zero, it is split like item A2).
+    Its total spending each year is exactly
     public investment plus in-kind transfer plus cash transfer. Public investment builds
     public capital the same way private investment builds machines.
 
@@ -595,6 +597,11 @@ def render(ko=False):
     taxes together must pay for all of its spending. Item B1 fixes the share of spending
     that each tax pays for, and the four shares add up to one. The tax rates then adjust
     each year so that each tax raises exactly its share.
+
+    Item C4 says which taxes pay for the change in item C. Each tax keeps paying its B1
+    share of the spending at the benchmark's G/Y and pays its C4 share of the change on top.
+    A C4 share may be negative, a cut in one tax that the others pay for, as long as no
+    tax's total revenue turns negative. Left at zero, the change is financed like item B1.
 
     The labor tax falls on high-income wages at the full rate and on middle-income wages
     at the fraction h of the rate (item B2), and on low-income wages at the fraction hᴸ
@@ -607,13 +614,19 @@ def render(ko=False):
     """,
         """
     **정부가 하는 일.** 정부는 총지출을 산출량 대비 비중으로 정하고(제어판 항목 A1) 세 부분으로
-    나눕니다(항목 A2). 항목 C는 그 비중을 영구적으로 또는 몇 년 동안 바꿉니다. 매년의 총지출은
+    나눕니다(항목 A2). 항목 C는 그 비중을 C1 %포인트만큼 영구적으로 또는 몇 년 동안(항목 C2)
+    바꾸며, 항목 C3은 그 변화분을 세 부분에 배분합니다(모두 0이면 항목 A2처럼 나눔). 매년의 총지출은
     정확히 공공투자, 현물이전, 현금이전의 합입니다. 공공투자는 민간투자가 기계를 만드는 것과 같은
     방식으로 공공자본을 만듭니다.
 
     **정부가 조달하는 방법.** 정부는 차입할 수 없으므로 매년 네 가지 세금이 함께 모든 지출을
     감당해야 합니다. 항목 B1은 각 세금이 감당하는 지출의 비중을 정하며, 네 비중의 합은 1입니다.
     그러면 세율이 매년 조정되어 각 세금이 정확히 자기 몫을 거둡니다.
+
+    항목 C4는 항목 C의 변화분을 어떤 세금으로 조달할지 정합니다. 각 세금은 기준 경제의 G/Y에서의
+    지출 중 B1 비중을 계속 감당하고, 그 위에 변화분 중 C4 비중을 더 감당합니다. C4 비중은 음수일 수도
+    있으며, 이는 한 세금을 줄이고 다른 세금이 그만큼 더 거두는 것입니다. 단, 어느 세금의 총세수도
+    음수가 될 수는 없습니다. 모두 0이면 변화분은 항목 B1처럼 조달합니다.
 
     노동소득세는 고소득 가계의 임금에 전체 세율로, 중간소득 가계의 임금에 세율의 h배(항목 B2)로
     부과되고, 저소득 가계의 임금에 세율의 hᴸ배(항목 B3)로 부과됩니다. h와 hᴸ가 낮을수록 같은
@@ -628,6 +641,16 @@ def render(ko=False):
                       r"$f^N+f^K+f^C+f^L=1$(항목 B1), $0\le h,\,h^L\le1$(항목 B2, B3)일 때:"))
         st.latex(r"\tau^N_t\big(\lambda^H w^H_t N^H_t + h\,\lambda^M w^M_t N^M_t + h^L\lambda^L w^L_t N^L_t\big) = f^N G_t")
         st.latex(r"\tau^K_t\,R_t K_t = f^K G_t \quad\Longleftrightarrow\quad \tau^K_t = \frac{f^K G_t}{\theta_K Y_t}, \qquad \tau^C_t\,C_t = f^C G_t, \qquad T_t = f^L G_t")
+        st.markdown(T(r"With item C4, $d^N+d^K+d^C+d^L=1$, the change $\Delta s = $ C1 in $G/Y=s$ is financed by "
+                      r"the shares $d^X$. In the new steady state each $f^X$ above becomes",
+                      r"항목 C4, $d^N+d^K+d^C+d^L=1$이 있으면 $G/Y=s$의 변화분 $\Delta s = $ C1을 비중 $d^X$로 "
+                      r"조달합니다. 새 정상상태에서 위의 각 $f^X$는 다음으로 바뀝니다."))
+        st.latex(r"f^X_{\text{" + T("new", "새") + r"}} = \frac{s\,f^X + \Delta s\,d^X}{s+\Delta s} \ \ge 0,"
+                 r"\qquad X = N, K, C, L")
+        st.markdown(T(r"During a temporary change, each tax instead raises $f^X G_0 + d^X\,(G_t - G_0)$, "
+                      r"where $G_0$ is spending at the benchmark's $G/Y$.",
+                      r"일시적 변화 동안에는 각 세금이 대신 $f^X G_0 + d^X\,(G_t - G_0)$를 거둡니다. "
+                      r"여기서 $G_0$는 기준 경제의 $G/Y$에서의 지출입니다."))
 
     st.subheader(T("A.6 Market clearing and equilibrium", "A.6 시장청산과 균형"))
     st.markdown(T(
@@ -787,10 +810,10 @@ def render(ko=False):
 | $f^N, f^K, f^C, f^L$ | 50 / 30 / 20 / 0% | B1 | Set by you | Shares of $G$ raised by the labor, capital, consumption and lump-sum taxes |
 | $h$ | 50% | B2 | Set by you | Middle-income labor-tax rate as a share of $\tau^N$ |
 | $h^L$ | 20% | B3 | Set by you | Low-income labor-tax rate as a share of $\tau^N$ (about 8% of wages) |
-| $\theta_G$ | 0.10 | D4 | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
 | $\phi$ | 0.5 | D1 | Set by you | Goods value of one unit of in-kind transfer to households |
 | $\lambda^M, \lambda^L$ | 0.5, 0.3 | D2a, D2b | Set by you | Population shares; $\lambda^H = 0.2$ (top 20%, middle 50%, bottom 30%) |
 | $k$ | 30% | D3 | Set by you | Middle-income share of private capital; the top 20% hold about 70% |
+| $\theta_G$ | 0.10 | D4 | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | Fixed | Labor's share of output (Korea's adjusted labor share) |
 | $\theta_K$ | 0.42 | — | Fixed | Private capital's share of output, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | Fixed | Elasticity of substitution between high- and middle-income labor (Katz–Murphy) |
@@ -811,10 +834,10 @@ def render(ko=False):
 | $f^N, f^K, f^C, f^L$ | 50 / 30 / 20 / 0% | B1 | 사용자 설정 | 노동소득세, 자본소득세, 소비세, 정액세가 거두는 $G$의 비중 |
 | $h$ | 50% | B2 | 사용자 설정 | $\tau^N$ 대비 중간소득 가계의 노동소득세율 |
 | $h^L$ | 20% | B3 | 사용자 설정 | $\tau^N$ 대비 저소득 가계의 노동소득세율(임금의 약 8%) |
-| $\theta_G$ | 0.10 | D4 | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
 | $\phi$ | 0.5 | D1 | 사용자 설정 | 가계가 현물이전 한 단위를 재화로 평가하는 가치 |
 | $\lambda^M, \lambda^L$ | 0.5, 0.3 | D2a, D2b | 사용자 설정 | 인구 비중; $\lambda^H = 0.2$(상위 20%, 중간 50%, 하위 30%) |
 | $k$ | 30% | D3 | 사용자 설정 | 민간자본 중 중간소득 가계의 지분; 상위 20%가 약 70% 보유 |
+| $\theta_G$ | 0.10 | D4 | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | 고정 | 산출량 중 노동의 몫(한국의 조정 노동소득분배율) |
 | $\theta_K$ | 0.42 | — | 고정 | 산출량 중 민간자본의 몫, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | 고정 | 고소득과 중간소득 노동 사이의 대체탄력성(Katz–Murphy) |
@@ -900,7 +923,7 @@ def render(ko=False):
     적용합니다. 항목 C1~C4는 G/Y가 얼마나, 얼마 동안 변하는지, 그 변화를 Iᴳ, Gᶜ, Gᵀ에
     어떻게 나누는지(모두 0이면 항목 A2처럼 나눔), 그리고 어떤 세금으로 조달하는지(모두 0이면
     항목 B1처럼 조달)를 정합니다. 일시적 변화는 정한 연수 동안 지속된 뒤
-    G/Y가 항목 A1로 돌아갑니다. 다른 모든 설정은 영구적인 것으로 다룹니다. 모형 안에는 세수 구성이나
+    G/Y가 항목 A1로 돌아갑니다. 다른 모든 설정은 영구적인 것으로 다룹니다. 모형 안에는 세입 구성이나
     인구 비중을 되돌릴 장치가 없기 때문입니다.
 
     **경로.** 이행경로에서는 모든 조건이 매년 성립하지만, 체계가 너무 커서 해마다 정확히 풀 수는
