@@ -414,11 +414,11 @@ def benchmark_dialog():
     st.markdown(L("**B. Public revenues**", "**B. 정부수입**"))
     st.markdown(L("B1. Composition of revenue (%)", "B1. 세입 구성 (%)"))
     c1, c2, c3, c4 = st.columns(4)
-    f_N = c1.number_input(L("Labor (%)", "노동 (%)"), 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
-    f_K = c2.number_input(L("Capital (%)", "자본 (%)"), 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
-    f_C = c3.number_input(L("Consumption (%)", "소비 (%)"), 0.0, 100.0, bench["f_C"], 5.0,
+    f_N = c1.number_input(L("Labor (%)", "노동소득세 (%)"), 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
+    f_K = c2.number_input(L("Capital (%)", "자본소득세 (%)"), 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
+    f_C = c3.number_input(L("Consumption (%)", "소비세 (%)"), 0.0, 100.0, bench["f_C"], 5.0,
                           key=k("f_C"))
-    f_L = c4.number_input(L("Lump-sum (%)", "정액 (%)"), 0.0, 100.0, bench["f_L"], 5.0,
+    f_L = c4.number_input(L("Lump-sum (%)", "정액세 (%)"), 0.0, 100.0, bench["f_L"], 5.0,
                           key=k("f_L"))
     htm_b = st.number_input(L("B2. Middle-income labor-tax rate, h (% of high-income τⁿ)",
                               "B2. 중간소득 가계의 노동소득세율, h (고소득 가계 τⁿ 대비 %)"),
@@ -429,12 +429,12 @@ def benchmark_dialog():
                              key=k("htmL"))
     with st.container(border=True):
         st.markdown(L("**D. Exogenous parameters**", "**D. 외생 모수**"))
-        phi_b = st.slider(L("D1. Value of Gᶜ to households, φ", "D1. 가계에 대한 Gᶜ의 가치, φ"),
+        phi_b = st.slider(L("D1. Value of in-kind transfer Gᶜ, φ", "D1. 현물이전 Gᶜ의 가치, φ"),
                           0.0, 1.0, bench["phi"], 0.05, key=k("phi"))
         c1, c2 = st.columns(2)
-        lam_M_b = c1.slider(L("D2a. Middle-income share, λᴹ", "D2a. 중간소득 가계의 비중, λᴹ"),
+        lam_M_b = c1.slider(L("D2a. Middle-income share, λᴹ", "D2a. 중간소득 비중, λᴹ"),
                             0.05, 0.85, bench["lam_M"], 0.05, key=k("lam_M"))
-        lam_L_b = c2.slider(L("D2b. Low-income share, λᴸ", "D2b. 저소득 가계의 비중, λᴸ"),
+        lam_L_b = c2.slider(L("D2b. Low-income share, λᴸ", "D2b. 저소득 비중, λᴸ"),
                             0.05, 0.85, bench["lam_L"], 0.05, key=k("lam_L"))
         kM_b = st.slider(L("D3. Middle-income share of capital (%)", "D3. 중간소득 가계의 자본 지분 (%)"),
                          0.0, 90.0, float(bench.get("kM", DEFAULT_BENCH["kM"])), 5.0, key=k("kM"))
