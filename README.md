@@ -15,12 +15,10 @@ the long run and year by year along the transition.
 |---|---|
 | A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2); the share of the cash transfer paid to middle-income households, g (A3) |
 | B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle- and low-income households' labor-tax rates as percentages h (B2) and hᴸ (B3) of the high-income rate |
-| C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3); which taxes finance the change, as shares of it (C4; left at zero, like B1) |
-| D | How much households value in-kind transfer, φ |
-| E | Shares of middle- and low-income households, λᴹ (E1) and λᴸ (E2), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; and the middle-income share of private capital, k (E3) |
-| F | Public-capital productivity, θ_G |
+| C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3); which taxes finance the change, in percentage points (C4; left at zero, like B1) |
+| D | Exogenous parameters: how much households value in-kind transfer, φ (D1); shares of middle- and low-income households, λᴹ (D2a) and λᴸ (D2b), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; the middle-income share of private capital, k (D3); and public-capital productivity, θ_G (D4) |
 
-Items A–C are fiscal policy. Items D–F are exogenous parameters, features of the
+Items A–C are fiscal policy. Items D1–D4 are exogenous parameters, features of the
 economy rather than policy choices, grouped in their own box in the sidebar.
 
 The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion and

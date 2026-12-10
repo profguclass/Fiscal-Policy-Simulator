@@ -704,12 +704,18 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
     the same fractions). A temporary change raises each part of G by its change between
     the two steady states. financing_change (item C4) is the tax mix of the change itself:
     the new steady state raises s_G_old*Y with `financing` and (s_G_new - s_G_old)*Y with
-    it, and a temporary change is financed by it while it lasts. By default the change is
-    financed like the rest."""
+    it, and a temporary change is financed by it while it lasts. Its shares sum to 1 but
+    may be negative (a tax cut swapped for another tax), as long as no tax's total revenue
+    is. By default the change is financed like the rest."""
     mix = _tax_mix(financing)
     mix_new = mix
     if financing_change is not None:
-        d = _tax_mix(financing_change)
+        d = tuple(float(v) for v in financing_change)
+        if len(d) == 3:
+            d += (0.0,)
+        if len(d) != 4 or abs(sum(d)) < 1e-12:
+            raise ValueError("The tax mix of the change needs four shares with a non-zero sum.")
+        d = tuple(v / sum(d) for v in d)
         mix_new = tuple((s_G_old * f + (s_G_new - s_G_old) * x) / s_G_new for f, x in zip(mix, d))
         if min(mix_new) < -1e-12:
             raise ValueError("The tax mix of the change (item C4) would make a tax's revenue "

@@ -193,7 +193,7 @@ def render(ko=False):
     | $Y_t,\ C_t,\ I_t$ | Output, private consumption, private investment |
     | superscript $i=H,M,L$ | A high-, middle- or low-income household |
     | $\lambda^H+\lambda^M+\lambda^L=1$ | Population shares of the three types |
-    | $k$ | Share of private capital owned by middle-income households (item E3); high-income households own $1-k$ |
+    | $k$ | Share of private capital owned by middle-income households (item D3); high-income households own $1-k$ |
     | $g$ | Share of the cash transfer paid to middle-income households (item A3); low-income households get $1-g$ |
     | $K_t,\ N^i_t$ | Private capital, hours worked by a type-$i$ household (a fraction of the time endowment; $1-N^i_t$ is leisure) |
     | $N_{1t},\ N_{2t}$ | Labor in the primary market (types $H$ and $M$) and the secondary market (type $L$) |
@@ -214,7 +214,7 @@ def render(ko=False):
     | $Y_t,\ C_t,\ I_t$ | 산출량, 민간소비, 민간투자 |
     | 위첨자 $i=H,M,L$ | 고소득, 중간소득, 저소득 가계 |
     | $\lambda^H+\lambda^M+\lambda^L=1$ | 세 유형의 인구 비중 |
-    | $k$ | 민간자본 중 중간소득 가계의 지분(항목 E3); 고소득 가계는 $1-k$를 소유 |
+    | $k$ | 민간자본 중 중간소득 가계의 지분(항목 D3); 고소득 가계는 $1-k$를 소유 |
     | $g$ | 현금이전 중 중간소득 가계에 지급되는 비중(항목 A3); 저소득 가계는 $1-g$를 받음 |
     | $K_t,\ N^i_t$ | 민간자본, 유형 $i$ 가계의 노동시간(시간 부존량 중 비율; $1-N^i_t$는 여가) |
     | $N_{1t},\ N_{2t}$ | 1차 노동시장(유형 $H$와 $M$)과 2차 노동시장(유형 $L$)의 노동 |
@@ -787,10 +787,10 @@ def render(ko=False):
 | $f^N, f^K, f^C, f^L$ | 50 / 30 / 20 / 0% | B1 | Set by you | Shares of $G$ raised by the labor, capital, consumption and lump-sum taxes |
 | $h$ | 50% | B2 | Set by you | Middle-income labor-tax rate as a share of $\tau^N$ |
 | $h^L$ | 20% | B3 | Set by you | Low-income labor-tax rate as a share of $\tau^N$ (about 8% of wages) |
-| $\theta_G$ | 0.10 | F | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
-| $\phi$ | 0.5 | D | Set by you | Goods value of one unit of in-kind transfer to households |
-| $\lambda^M, \lambda^L$ | 0.5, 0.3 | E1, E2 | Set by you | Population shares; $\lambda^H = 0.2$ (top 20%, middle 50%, bottom 30%) |
-| $k$ | 30% | E3 | Set by you | Middle-income share of private capital; the top 20% hold about 70% |
+| $\theta_G$ | 0.10 | D4 | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
+| $\phi$ | 0.5 | D1 | Set by you | Goods value of one unit of in-kind transfer to households |
+| $\lambda^M, \lambda^L$ | 0.5, 0.3 | D2a, D2b | Set by you | Population shares; $\lambda^H = 0.2$ (top 20%, middle 50%, bottom 30%) |
+| $k$ | 30% | D3 | Set by you | Middle-income share of private capital; the top 20% hold about 70% |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | Fixed | Labor's share of output (Korea's adjusted labor share) |
 | $\theta_K$ | 0.42 | — | Fixed | Private capital's share of output, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | Fixed | Elasticity of substitution between high- and middle-income labor (Katz–Murphy) |
@@ -811,10 +811,10 @@ def render(ko=False):
 | $f^N, f^K, f^C, f^L$ | 50 / 30 / 20 / 0% | B1 | 사용자 설정 | 노동소득세, 자본소득세, 소비세, 정액세가 거두는 $G$의 비중 |
 | $h$ | 50% | B2 | 사용자 설정 | $\tau^N$ 대비 중간소득 가계의 노동소득세율 |
 | $h^L$ | 20% | B3 | 사용자 설정 | $\tau^N$ 대비 저소득 가계의 노동소득세율(임금의 약 8%) |
-| $\theta_G$ | 0.10 | F | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
-| $\phi$ | 0.5 | D | 사용자 설정 | 가계가 현물이전 한 단위를 재화로 평가하는 가치 |
-| $\lambda^M, \lambda^L$ | 0.5, 0.3 | E1, E2 | 사용자 설정 | 인구 비중; $\lambda^H = 0.2$(상위 20%, 중간 50%, 하위 30%) |
-| $k$ | 30% | E3 | 사용자 설정 | 민간자본 중 중간소득 가계의 지분; 상위 20%가 약 70% 보유 |
+| $\theta_G$ | 0.10 | D4 | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
+| $\phi$ | 0.5 | D1 | 사용자 설정 | 가계가 현물이전 한 단위를 재화로 평가하는 가치 |
+| $\lambda^M, \lambda^L$ | 0.5, 0.3 | D2a, D2b | 사용자 설정 | 인구 비중; $\lambda^H = 0.2$(상위 20%, 중간 50%, 하위 30%) |
+| $k$ | 30% | D3 | 사용자 설정 | 민간자본 중 중간소득 가계의 지분; 상위 20%가 약 70% 보유 |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | 고정 | 산출량 중 노동의 몫(한국의 조정 노동소득분배율) |
 | $\theta_K$ | 0.42 | — | 고정 | 산출량 중 민간자본의 몫, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | 고정 | 고소득과 중간소득 노동 사이의 대체탄력성(Katz–Murphy) |

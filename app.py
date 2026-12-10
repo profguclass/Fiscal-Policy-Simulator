@@ -428,17 +428,17 @@ def benchmark_dialog():
                              0.0, 100.0, float(bench.get("htmL", DEFAULT_BENCH["htmL"])), 5.0,
                              key=k("htmL"))
     with st.container(border=True):
-        st.markdown(L("**Exogenous parameters**", "**외생 모수**"))
-        phi_b = st.slider(L("D. Value of Gᶜ to households, φ", "D. 가계에 대한 Gᶜ의 가치, φ"),
+        st.markdown(L("**D. Exogenous parameters**", "**D. 외생 모수**"))
+        phi_b = st.slider(L("D1. Value of Gᶜ to households, φ", "D1. 가계에 대한 Gᶜ의 가치, φ"),
                           0.0, 1.0, bench["phi"], 0.05, key=k("phi"))
         c1, c2 = st.columns(2)
-        lam_M_b = c1.slider(L("E1. Middle-income share, λᴹ", "E1. 중간소득 가계의 비중, λᴹ"),
+        lam_M_b = c1.slider(L("D2a. Middle-income share, λᴹ", "D2a. 중간소득 가계의 비중, λᴹ"),
                             0.05, 0.85, bench["lam_M"], 0.05, key=k("lam_M"))
-        lam_L_b = c2.slider(L("E2. Low-income share, λᴸ", "E2. 저소득 가계의 비중, λᴸ"),
+        lam_L_b = c2.slider(L("D2b. Low-income share, λᴸ", "D2b. 저소득 가계의 비중, λᴸ"),
                             0.05, 0.85, bench["lam_L"], 0.05, key=k("lam_L"))
-        kM_b = st.slider(L("E3. Middle-income share of capital (%)", "E3. 중간소득 가계의 자본 지분 (%)"),
+        kM_b = st.slider(L("D3. Middle-income share of capital (%)", "D3. 중간소득 가계의 자본 지분 (%)"),
                          0.0, 90.0, float(bench.get("kM", DEFAULT_BENCH["kM"])), 5.0, key=k("kM"))
-        theta_G_b = st.slider(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"),
+        theta_G_b = st.slider(L("D4. Public-capital productivity, θ_G", "D4. 공공자본 생산성, θ_G"),
                               0.00, 0.20, bench["theta_G"], 0.01, key=k("theta_G"))
     tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
     b1, b2 = st.columns(2)
@@ -448,9 +448,9 @@ def benchmark_dialog():
                        "각 비중 묶음(A2와 B)에는 양수인 비중이 하나 이상 있어야 합니다."))
             return
         if lam_M_b + lam_L_b >= 0.95:
-            st.error(L("The middle- and low-income shares (E1 + E2) must leave at least 5% "
+            st.error(L("The middle- and low-income shares (D2a + D2b) must leave at least 5% "
                        "for high-income households.",
-                       "중간소득과 저소득 가계의 비중(E1 + E2)은 고소득 가계에 5% 이상을 남겨야 합니다."))
+                       "중간소득과 저소득 가계의 비중(D2a + D2b)은 고소득 가계에 5% 이상을 남겨야 합니다."))
             return
         # Shares that don't add up to 100% are rescaled, as in the sidebar.
         st.session_state["bench"] = dict(
@@ -501,8 +501,8 @@ if "bench" in st.session_state:
 
 
 # A. Public expenditures: A1 total G/Y and A2 its composition -----------
+st.sidebar.subheader(L("A. Public expenditures", "A. 정부지출"))
 a_box = st.sidebar.container(border=True)  # section A in its own box
-a_box.subheader(L("A. Public expenditures", "A. 정부지출"))
 s_G_new_pct = a_box.slider(
     L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 49.0,
     dflt("s_G_new_pct", BENCH_s_G_pct), 1.0,
@@ -559,18 +559,18 @@ TAX_HELP = L("Each tax raises this share of government spending G every year. Th
              "Think of it as income tax plus social contributions, which nearly every worker "
              "pays. The capital "
              "tax τᵏ falls on rental income from capital R·K, owned by high- and middle-income "
-             "households (item E3). The consumption tax τᶜ falls on everyone's consumption. The lump-sum tax T "
+             "households (item D3). The consumption tax τᶜ falls on everyone's consumption. The lump-sum tax T "
              "is the same amount per person, paid by every household whatever it earns or "
              "buys, so it changes no one's reward for working or saving.",
              "각 세금은 매년 정부지출 G 중 이 비중만큼을 거둡니다. 노동소득세는 임금에 부과되며, "
              "고소득 가계는 τⁿ, 중간소득 가계는 τⁿᴹ = h·τⁿ, 저소득 가계는 τⁿᴸ = hᴸ·τⁿ를 냅니다"
              "(h와 hᴸ는 아래에서 정함). 거의 모든 근로자가 내는 소득세와 사회보험료를 합친 것으로 "
              "보면 됩니다. 자본소득세 τᵏ는 자본의 임대소득 R·K에 부과되며, 자본은 고소득과 "
-             "중간소득 가계가 소유합니다(항목 E3). 소비세 τᶜ는 모든 가계의 소비에 부과됩니다. 정액세 T는 소득이나 "
+             "중간소득 가계가 소유합니다(항목 D3). 소비세 τᶜ는 모든 가계의 소비에 부과됩니다. 정액세 T는 소득이나 "
              "소비와 관계없이 모든 가계가 1인당 같은 금액을 내므로, 누구의 노동이나 저축의 보상도 "
              "바꾸지 않습니다.")
+st.sidebar.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
 b_box = st.sidebar.container(border=True)  # section B in its own box
-b_box.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
 b_box.markdown(L("B1. Tax mix of gov't revenue (%)", "B1. 세수 구성 (%)"))
 tax_c1, tax_c2 = b_box.columns(2)
 in_N = tax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_N", BENCH_f_N_pct), 5.0,
@@ -622,8 +622,8 @@ htmL_pct = b_box.number_input(
     key=wkey("htmL_pct"))
 
 # C. Change in G/Y ------------------------------------------------------------
+st.sidebar.subheader(L("C. Change in G/Y", "C. G/Y 변화"))
 c_box = st.sidebar.container(border=True)  # section C in its own box
-c_box.subheader(L("C. Change in G/Y", "C. G/Y 변화"))
 # C1. Down to -5 points: G/Y = A1 + C1 is at least 5%, so it stays positive.
 dG_pct = c_box.number_input(
     L("C1 Change by %p", "C1 변화폭 (%p)"), -5.0, 5.0, dflt("dG_pct", 0.0), 0.5,
@@ -691,50 +691,52 @@ else:
 
 # C4 Tax mix of the change: which taxes finance item C1. Left at zero, the change is
 # financed like the rest of spending (item B1).
-c_box.markdown(L("C4 Tax mix of the change (%)", "C4 변화의 세수 구성 (%)"), help=L(
-    "Which taxes pay for the change in item C1 (or are cut, if C1 is negative), as shares "
-    "of the change: labor / capital / consumption / lump-sum. Spending at A1 is still "
-    "financed by item B1, so the current economy's overall tax mix is "
-    "(A1·B1 + C1·C4)/(A1 + C1). A temporary change is financed by C4 while it lasts. If "
-    "these don't add up to 100% they are rescaled proportionally; left at 0, the change is "
-    "financed like item B1.",
-    "항목 C1의 변화를 어떤 세금으로 조달할지(C1이 음수이면 어떤 세금을 줄일지) 변화분 대비 "
-    "비율로 정합니다: 노동 / 자본 / 소비 / 정액. A1 수준의 지출은 여전히 항목 B1로 조달하므로, "
-    "현재 경제의 전체 세수 구성은 (A1·B1 + C1·C4)/(A1 + C1)입니다. 일시적 변화는 그 기간 동안 "
-    "C4로 조달합니다. 합이 100%가 아니면 비례적으로 조정되고, 모두 0이면 항목 B1처럼 조달합니다."))
+c_box.markdown(L("C4 Tax mix of the change (%p)", "C4 변화의 세수 구성 (%p)"), help=L(
+    "Which taxes pay for the change in item C1 (or are cut, if C1 is negative), in "
+    "percentage points of output: labor / capital / consumption / lump-sum, e.g. a 3%p rise "
+    "paid 1, 0, 2 and 0. A tax may also be cut to swap it for another (e.g. 4, −1, 0, 0). "
+    "Spending at A1 is still financed by item B1. A temporary change is financed by C4 "
+    "while it lasts. If these don't add up to C1 they are rescaled proportionally; left at "
+    "0, the change is financed like item B1.",
+    "항목 C1의 변화를 어떤 세금으로 조달할지(C1이 음수이면 어떤 세금을 줄일지) 산출량 대비 "
+    "%포인트로 정합니다: 노동 / 자본 / 소비 / 정액. 예: 3%p 증가를 1, 0, 2, 0으로 조달함. 한 "
+    "세금을 줄여 다른 세금으로 바꿀 수도 있습니다(예: 4, −1, 0, 0). A1 수준의 지출은 여전히 "
+    "항목 B1로 조달합니다. 일시적 변화는 그 기간 동안 C4로 조달합니다. 합이 C1과 다르면 "
+    "비례적으로 조정되고, 모두 0이면 항목 B1처럼 조달합니다."))
 dtax_c1, dtax_c2 = c_box.columns(2)
-in_dN = dtax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_dN", 0.0), 5.0,
+in_dN = dtax_c1.number_input(L("Labor", "노동"), -5.0, 5.0, dflt("in_dN", 0.0), 0.1,
                              key=wkey("in_dN"))
-in_dK = dtax_c2.number_input(L("Capital", "자본"), 0.0, 100.0, dflt("in_dK", 0.0), 5.0,
+in_dK = dtax_c2.number_input(L("Capital", "자본"), -5.0, 5.0, dflt("in_dK", 0.0), 0.1,
                              key=wkey("in_dK"))
 dtax_c3, dtax_c4 = c_box.columns(2)
-in_dC = dtax_c3.number_input(L("Consumption", "소비"), 0.0, 100.0, dflt("in_dC", 0.0), 5.0,
+in_dC = dtax_c3.number_input(L("Consumption", "소비"), -5.0, 5.0, dflt("in_dC", 0.0), 0.1,
                              key=wkey("in_dC"))
-in_dL = dtax_c4.number_input(L("Lump-sum", "정액"), 0.0, 100.0, dflt("in_dL", 0.0), 5.0,
+in_dL = dtax_c4.number_input(L("Lump-sum", "정액"), -5.0, 5.0, dflt("in_dL", 0.0), 0.1,
                              key=wkey("in_dL"))
 dtax_total = in_dK + in_dN + in_dC + in_dL
 dtax_mix_v = None  # None: the change is financed like item B1
 if dG_pct == 0:
-    if dtax_total > 0:
+    if (in_dN, in_dK, in_dC, in_dL) != (0.0, 0.0, 0.0, 0.0):
         c_box.info(L("C1 is 0, so there is no change to finance and C4 is not used.",
                           "C1이 0이므로 조달할 변화가 없어 C4는 사용되지 않습니다."))
-elif dtax_total > 0:
-    if abs(dtax_total - 100.0) > 1e-9:
-        c_box.warning(L(f"C4 adds up to {dtax_total:.0f}%, not 100%, so it is rescaled "
-                             "proportionally.",
-                             f"C4의 합이 100%가 아니라 {dtax_total:.0f}%이므로 비례적으로 "
-                             "조정됩니다."))
+elif abs(dtax_total) > 1e-12:
+    if abs(dtax_total - dG_pct) > 1e-9:
+        c_box.warning(L(f"C4 adds up to {dtax_total:+.2f}%p, not C1's {dG_pct:+.2f}%p, so it "
+                             "is rescaled proportionally.",
+                             f"C4의 합이 C1의 {dG_pct:+.2f}%p가 아니라 {dtax_total:+.2f}%p이므로 "
+                             "비례적으로 조정됩니다."))
+    # shares of the change (capital, labor, consumption, lump-sum); negative = a tax cut
     dtax_mix_v = (in_dK / dtax_total, in_dN / dtax_total, in_dC / dtax_total,
                   in_dL / dtax_total)
 
-# Exogenous parameters (items D-F): features of the economy rather than policy choices,
+# Exogenous parameters (items D1-D4): features of the economy rather than policy choices,
 # grouped in their own box. -------------------------------------------------
+st.sidebar.subheader(L("D. Exogenous parameters", "D. 외생 모수"))
 exo_box = st.sidebar.container(border=True)
-exo_box.markdown(L("**Exogenous parameters**", "**외생 모수**"))
 
 # D. Value of in-kind transfer to households -----------------------------------
 phi = exo_box.slider(
-    L("**D. Value of in-kind transfer Gᶜ, φ**", "**D. 현물이전 Gᶜ의 가치, φ**"), 0.0, 1.0,
+    L("**D1. Value of in-kind transfer Gᶜ, φ**", "**D1. 현물이전 Gᶜ의 가치, φ**"), 0.0, 1.0,
     dflt("phi", BENCH_phi), 0.05,
     help=L("Utility is ln(C + φ·Gᶜ) + θ_L·ln(1−N). φ=0: Gᶜ is a pure drain. "
            "φ=1: Gᶜ is a perfect substitute for private consumption, "
@@ -748,7 +750,7 @@ phi = exo_box.slider(
 E_HELP = L("Three household types. **High income** (share λᴴ = 1 − λᴹ − λᴸ) own the rest "
            "of the capital and decide all saving; they pay the capital tax and the labor tax "
            "τⁿ and get no cash transfer. **Middle income** (λᴹ) own a fixed share of the "
-           "capital (item E3) and receive its net payout, after the capital tax and "
+           "capital (item D3) and receive its net payout, after the capital tax and "
            "reinvestment, but do not save on their own: they spend all their income each "
            "year; they pay the labor tax h·τⁿ and get part of the cash transfer (item A3). "
            "**Low income** (λᴸ) also spend all their income; they pay the labor tax hᴸ·τⁿ "
@@ -759,7 +761,7 @@ E_HELP = L("Three household types. **High income** (share λᴴ = 1 − λᴹ �
            "as more people supply its kind of labor.",
            "세 가지 가계 유형이 있습니다. **고소득 가계**(비중 λᴴ = 1 − λᴹ − λᴸ)는 나머지 자본을 "
            "소유하고 모든 저축을 결정하며, 자본소득세와 노동소득세 τⁿ를 내고 현금이전을 받지 "
-           "않습니다. **중간소득 가계**(λᴹ)는 자본의 고정된 지분(항목 E3)을 소유하여 자본소득세와 "
+           "않습니다. **중간소득 가계**(λᴹ)는 자본의 고정된 지분(항목 D3)을 소유하여 자본소득세와 "
            "재투자를 뺀 순배당을 받지만 스스로 저축하지는 않고, 매년 소득을 모두 지출하며, 노동소득세 "
            "h·τⁿ를 내며 현금이전의 일부(항목 A3)를 받습니다. **저소득 가계**(λᴸ)도 소득을 모두 "
            "지출하며, 노동소득세 hᴸ·τⁿ를 내고 현금이전 Gᵀ의 나머지를 받습니다. 고소득과 중간소득 가계는 1차 노동시장에서 두 "
@@ -767,16 +769,16 @@ E_HELP = L("Three household types. **High income** (share λᴴ = 1 − λᴹ �
            "모두 소비세와 정액세를 내고 Gᶜ의 혜택을 받습니다. 비중을 바꾸면 임금도 바뀝니다. 같은 "
            "종류의 노동을 공급하는 사람이 많을수록 그 유형의 임금이 내려가기 때문입니다.")
 lam_c1, lam_c2 = exo_box.columns(2)
-lam_M = lam_c1.slider(L("**E1. Middle-income share, λᴹ**", "**E1. 중간소득 비중, λᴹ**"),
+lam_M = lam_c1.slider(L("**D2a. Middle-income share, λᴹ**", "**D2a. 중간소득 비중, λᴹ**"),
                       0.05, 0.85, dflt("lam_M", BENCH_lam_M), 0.05, help=E_HELP,
                       key=wkey("lam_M"))
-lam_L = lam_c2.slider(L("**E2. Low-income share, λᴸ**", "**E2. 저소득 비중, λᴸ**"),
+lam_L = lam_c2.slider(L("**D2b. Low-income share, λᴸ**", "**D2b. 저소득 비중, λᴸ**"),
                       0.05, 0.85, dflt("lam_L", BENCH_lam_L), 0.05, help=E_HELP,
                       key=wkey("lam_L"))
 exo_box.caption(L(f"High-income share λᴴ = 1 − λᴹ − λᴸ = {1 - lam_M - lam_L:.2f}",
                   f"고소득 비중 λᴴ = 1 − λᴹ − λᴸ = {1 - lam_M - lam_L:.2f}"))
 kM_pct = exo_box.slider(
-    L("**E3. Middle-income share of capital (%)**", "**E3. 중간소득 가계의 자본 지분 (%)**"),
+    L("**D3. Middle-income share of capital (%)**", "**D3. 중간소득 가계의 자본 지분 (%)**"),
     0.0, 90.0, float(dflt("kM_pct", BENCH_kM_pct)), 5.0,
     help=L("The share of private capital owned by middle-income households; high-income "
            "households own the rest, and low-income households none. Middle-income "
@@ -796,7 +798,7 @@ kM_pct = exo_box.slider(
 
 # F. theta_G -----------------------------------------------------------------
 theta_G = exo_box.slider(
-    L("**F. Public-capital productivity, θ_G**", "**F. 공공자본 생산성, θ_G**"), 0.00, 0.20,
+    L("**D4. Public-capital productivity, θ_G**", "**D4. 공공자본 생산성, θ_G**"), 0.00, 0.20,
     dflt("theta_G", BENCH_theta_G), 0.01,
     help=L("Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂, with public capital measured relative to a fixed "
            "reference K̄ᴳ of about half the benchmark's public capital, so a higher θG makes "
@@ -873,11 +875,10 @@ def changed_tax_mix(s_G, mix):
     total = s_G + dG_pct / 100.0
     new = [(s_G * f + dG_pct / 100.0 * d) / total for f, d in zip(mix, dtax_mix_v)]
     if min(new) < -1e-12:
-        raise ValueError(L("Item C4 cuts a tax by more than it raises at A1: a cut in G (C1 "
-                           "below 0) can only reduce taxes that B1 uses. Change C4 or B1.",
-                           "항목 C4가 A1에서 걷는 것보다 많이 세금을 줄입니다. G 삭감(C1이 "
-                           "0보다 작음)은 B1이 사용하는 세금만 줄일 수 있습니다. C4나 B1을 "
-                           "바꾸세요."))
+        raise ValueError(L("Item C4 cuts a tax by more than it raises at A1 (item B1), so "
+                           "that tax's revenue would be negative. Change C4 or B1.",
+                           "항목 C4가 어떤 세금을 A1에서 걷는 것(항목 B1)보다 많이 줄여 그 "
+                           "세수가 음수가 됩니다. C4나 B1을 바꾸세요."))
     return tuple(max(x, 0.0) for x in new)
 
 
@@ -1008,9 +1009,9 @@ FAILURE_ECONOMICS = [
        "산출량은 0입니다. 공공자본은 매년 δ의 비율로 닳으므로, 공공투자가 없으면 장기에 0으로 "
        "줄어들고 산출량도 0이 됩니다."),
      L("Give public investment a positive share (item A2, or keep item C3 from cutting it "
-       "to zero), or set θ_G = 0 (item F) so that public capital is not productive.",
+       "to zero), or set θ_G = 0 (item D4) so that public capital is not productive.",
        "공공투자에 양의 비중을 주거나(항목 A2, 또는 항목 C3이 이를 0까지 줄이지 않게 함), "
-       "θ_G = 0(항목 F)으로 두어 공공자본이 생산적이지 않게 하세요.")),
+       "θ_G = 0(항목 D4)으로 두어 공공자본이 생산적이지 않게 하세요.")),
     ("consumption share <= 0",
      L("Output has four uses: Y = C + I + Iᴳ + Gᶜ. In the long run private investment I "
        "must replace the capital that wears out, I = δ·K, and the capital stock is pinned "
@@ -1047,10 +1048,10 @@ FAILURE_ECONOMICS = [
        "더 부유하고(강한 소득효과), 높은 노동소득세와 소비세는 한 시간 노동으로 살 수 있는 것을 "
        "줄이며, 높은 φ는 현물이전을 자신의 소비처럼 여기게 합니다. 노동시간은 음수일 수 없으므로 "
        "균형이 존재하지 않습니다."),
-     L("Raise the high-income share λᴴ (lower E1 or E2), or lower the labor or consumption "
-       "tax's share (item B), G/Y (item A1 + C1), or φ (item D).",
-       "고소득 가계의 비중 λᴴ를 높이거나(E1 또는 E2를 낮춤), 노동소득세나 소비세의 비중(항목 B), "
-       "G/Y(항목 A1 + C1), 또는 φ(항목 D)를 낮추세요.")),
+     L("Raise the high-income share λᴴ (lower D2a or D2b), or lower the labor or consumption "
+       "tax's share (item B), G/Y (item A1 + C1), or φ (item D1).",
+       "고소득 가계의 비중 λᴴ를 높이거나(D2a 또는 D2b를 낮춤), 노동소득세나 소비세의 비중(항목 B), "
+       "G/Y(항목 A1 + C1), 또는 φ(항목 D1)를 낮추세요.")),
     ("consumption of one household type",
      L("Private consumption C is shared among the three types: "
        "C = λᴴ·Cᴴ + λᴹ·Cᴹ + λᴸ·Cᴸ. Middle- and low-income households consume their "
@@ -1064,17 +1065,17 @@ FAILURE_ECONOMICS = [
        "소비만으로 경제의 민간소비를 넘어서므로 고소득 가계에는 0이나 음의 소비가 남는데, 이는 "
        "불가능합니다. 또는 정액세 때문에 중간소득이나 저소득 가계에 소비할 것이 남지 않습니다."),
      L("Lower the cash-transfer share (items A2 and C3), the lump-sum tax's share (item B), "
-       "the middle- and low-income shares (item E), or G/Y (item A1 + C1).",
+       "the middle- and low-income shares (items D2a and D2b), or G/Y (item A1 + C1).",
        "현금이전의 비중(항목 A2와 C3), 정액세의 비중(항목 B), 중간소득과 저소득 가계의 비중"
-       "(항목 E), 또는 G/Y(항목 A1 + C1)를 낮추세요.")),
+       "(항목 D2a와 D2b), 또는 G/Y(항목 A1 + C1)를 낮추세요.")),
     ("Household shares",
      L("The three household shares must add up to 1, so the high-income share is "
        "λᴴ = 1 − λᴹ − λᴸ. With these settings it is zero or negative: there would be no "
        "one to own the capital.",
        "세 가계 비중의 합은 1이어야 하므로 고소득 가계의 비중은 λᴴ = 1 − λᴹ − λᴸ입니다. 이 "
        "설정에서는 그 값이 0 이하여서 자본을 소유할 사람이 없습니다."),
-     L("Lower the middle- or low-income share (items E1 and E2).",
-       "중간소득이나 저소득 가계의 비중(항목 E1과 E2)을 낮추세요.")),
+     L("Lower the middle- or low-income share (items D2a and D2b).",
+       "중간소득이나 저소득 가계의 비중(항목 D2a와 D2b)을 낮추세요.")),
     ("no equilibrium for these settings",
      L("The model's equations have no solution near these settings: no combination of "
        "hours and tax rates lets every household choose its hours, every market clear and "
@@ -1286,8 +1287,8 @@ def settings_comparison():
     if dtax_mix_v is None:
         shock += L("; financed like B1", "; B1처럼 조달")
     else:
-        dk, dn, dc, dl = (100 * x for x in dtax_mix_v)
-        shock += L("; financed ", "; 조달 ") + " / ".join(f"{x:.0f}" for x in (dn, dk, dc, dl)) + "%"
+        dk, dn, dc, dl = (dG_pct * x for x in dtax_mix_v)
+        shock += L("; financed ", "; 조달 ") + " / ".join(f"{x:.2f}" for x in (dn, dk, dc, dl)) + "%p"
     c_item = L("C. Change in G/Y (C1–C4)", "C. G/Y 변화 (C1~C4)")
     if dG_pct == 0:
         rows.append((c_item, L("none", "없음"), L("none", "없음"), "", ""))
@@ -1299,11 +1300,11 @@ def settings_comparison():
                      L("S1/S2: part of (B) only<br>S3: applied to both",
                        "S1/S2: (B)에만 포함<br>S3: 둘 다에 적용"),
                      f"{diff(0, dG_pct, '%p')} ({how})"))
-    add(L("D. Value of in-kind transfer, φ", "D. 현물이전의 가치, φ"), BENCH_phi, phi)
-    add(L("E1. Middle-income share, λᴹ", "E1. 중간소득 가계의 비중, λᴹ"), BENCH_lam_M, lam_M)
-    add(L("E2. Low-income share, λᴸ", "E2. 저소득 가계의 비중, λᴸ"), BENCH_lam_L, lam_L)
-    add(L("E3. Middle-income share of capital", "E3. 중간소득 가계의 자본 지분"), BENCH_kM_pct, kM_pct, "%", "%p")
-    add(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"), BENCH_theta_G, theta_G)
+    add(L("D1. Value of in-kind transfer, φ", "D1. 현물이전의 가치, φ"), BENCH_phi, phi)
+    add(L("D2a. Middle-income share, λᴹ", "D2a. 중간소득 가계의 비중, λᴹ"), BENCH_lam_M, lam_M)
+    add(L("D2b. Low-income share, λᴸ", "D2b. 저소득 가계의 비중, λᴸ"), BENCH_lam_L, lam_L)
+    add(L("D3. Middle-income share of capital", "D3. 중간소득 가계의 자본 지분"), BENCH_kM_pct, kM_pct, "%", "%p")
+    add(L("D4. Public-capital productivity, θ_G", "D4. 공공자본 생산성, θ_G"), BENCH_theta_G, theta_G)
 
     changes = [f"{r[0].split('. ')[0]} {r[4]}" for r in rows if r[3]]
     s3_changes = [x for x in changes if not x.startswith("C ")]
@@ -1362,7 +1363,7 @@ st.info(L(
     "**What this page compares.** **S1** and **S2** compare two economies: **(A) the "
     "benchmark**, a fixed reference economy (described under S1; change it with "
     "⚙ Benchmark), and **(B) the economy under the Control Panel's current settings** (items "
-    "A-F), with G/Y = A1 + C1. S1 compares their long-run equilibria; S2 follows the "
+    "A-D), with G/Y = A1 + C1. S1 compares their long-run equilibria; S2 follows the "
     "economy year by year as it moves from (A) to (B). **S3** changes only government "
     "spending, by item C (a rise or a cut, split as in item C3, for the time set in item "
     "C2), in both (A) and "
@@ -1370,7 +1371,7 @@ st.info(L(
     "of the change in spending (the multiplier).",
     "**이 페이지가 비교하는 것.** **S1**과 **S2**는 두 경제를 비교합니다. **(A) 기준 경제**는 "
     "고정된 참조 경제이며(S1에 설명되어 있고, ⚙ 기준 경제로 바꿀 수 있음), **(B)는 제어판의 "
-    "현재 설정(항목 A~F)을 따르는 경제**로 G/Y = A1 + C1입니다. S1은 두 경제의 장기균형을 "
+    "현재 설정(항목 A~D)을 따르는 경제**로 G/Y = A1 + C1입니다. S1은 두 경제의 장기균형을 "
     "비교하고, S2는 경제가 (A)에서 (B)로 옮겨 가는 과정을 해마다 따라갑니다. **S3**은 "
     "(A)와 A1에서의 현재 설정 모두에서 정부지출만 항목 C만큼 바꾸고(증가 또는 삭감, 항목 C3의 "
     "구성, 항목 C2의 기간), 지출 변화 1원당 각 변수가 얼마나 변하는지(승수)를 비교합니다."))
@@ -1517,7 +1518,7 @@ else:
         "lifetime utility from year 0, when the economy still has (A)'s capital, through "
         f"the years of adjustment (summed to year {WELFARE_LAST_YEAR}, then held), "
         "discounted with β = 1/(1+r). S2's Welfare tab shows both year by year. All are "
-        "valued with the current φ (item D).",
+        "valued with the current φ (item D1).",
         "**불평등**은 각 정상상태에서 세 가계 유형을 비교하며, 값이 클수록 불평등이 큽니다. "
         "**후생**은 (A) = 100인 지수입니다. (B)는 100에 소비 등가 이득, 즉 가계가 (B)에서와 "
         "똑같이 행복해지려면 (A)의 소비가 매년 몇 % 늘어나야 하는지를 더한 값이므로, 변화율이 "
@@ -1525,7 +1526,7 @@ else:
         "것입니다. **누적, 기존 균형에서 새 균형까지**는 이동 전체를 셉니다. 경제가 아직 (A)의 "
         "자본을 가진 0년 차부터 조정 기간 내내의 생애 효용을 β = 1/(1+r)로 할인하여 "
         f"합산합니다({WELFARE_LAST_YEAR}년 차까지 합산하고 그 뒤는 고정). S2의 후생 "
-        "탭은 두 값을 해마다 보여 줍니다. 모두 현재의 φ(항목 D)로 평가합니다."
+        "탭은 두 값을 해마다 보여 줍니다. 모두 현재의 φ(항목 D1)로 평가합니다."
     ))
 
     # One bar for every row of the table above, in the same order.
@@ -1783,7 +1784,7 @@ if not benchmark_error and cumulative_path is not None:
         L("Per person, in ₩ million: high-income households (left), middle-income (middle) "
           "and low-income (right). Labor income is the wage times hours; capital income is "
           "the rental rate times the capital stock. High- and middle-income households own "
-          "the capital: middle-income households the share k (item E3), so each owns "
+          "the capital: middle-income households the share k (item D3), so each owns "
           "Kᴹ = k·K/λᴹ, and high-income households the rest, Kᴴ = (1−k)·K/λᴴ. **Market income** "
           "is labor plus capital income before taxes and without cash transfer. "
           "**Disposable income** is what each household can spend, the right-hand side of "
@@ -1796,7 +1797,7 @@ if not benchmark_error and cumulative_path is not None:
           "they consume. Capital owners also pay their share of investment out of it. These come from the model's exact equations along the path.",
           "1인당 금액(백만 원)이며, 고소득 가계(왼쪽), 중간소득 가계(가운데), 저소득 가계(오른쪽)"
           "입니다. 노동소득은 임금 곱하기 노동시간이고, 자본소득은 임대료율 곱하기 자본스톡입니다. "
-"자본은 고소득과 중간소득 가계가 소유합니다. 중간소득 가계는 지분 k(항목 E3)를 가지므로 "
+"자본은 고소득과 중간소득 가계가 소유합니다. 중간소득 가계는 지분 k(항목 D3)를 가지므로 "
           "하나가 Kᴹ = k·K/λᴹ를, 고소득 가계는 나머지를 가지므로 하나가 Kᴴ = (1−k)·K/λᴴ를 "
           "소유합니다. **시장소득**은 세전, 현금이전 제외의 노동소득과 자본소득의 "
           "합입니다. **가처분소득**은 각 가계가 쓸 수 있는 금액, 즉 예산제약식의 우변입니다. "
@@ -1884,8 +1885,8 @@ if not benchmark_error and cumulative_path is not None:
           "이득입니다. 파선은 조정 기간을 포함한 이동 전체(S1의 누적 값)입니다: ")
         + ", ".join(f"{label} {100 + gains_acc[k]:.2f}" if KO else f"{100 + gains_acc[k]:.2f} {label}"
                     for label, k, _ in WELFARE_TYPES)
-        + L(". Both the benchmark and the policy are valued with the current φ (item D).",
-            ". 기준 경제와 정책 모두 현재의 φ(항목 D)로 평가합니다."))
+        + L(". Both the benchmark and the policy are valued with the current φ (item D1).",
+            ". 기준 경제와 정책 모두 현재의 φ(항목 D1)로 평가합니다."))
     for tab, (tab_name, spec) in zip(st.tabs(list(s1b_tabs)), s1b_tabs.items()):
         series, caption = spec[0], spec[1]
         cols = spec[2] if len(spec) > 2 else 2
@@ -2142,8 +2143,8 @@ METHOD_KO = """
   C+φ·Gᶜ를 통해 평가), 현금이전 Gᵀ(저소득 가계에, 그리고 항목 A3의 비중(기본값 20%)만큼 중간소득 가계에 지급되는 이전)로 나뉩니다. 세 비중은 백분율로
   입력하며, 합이 100%가 아니면 비례적으로 조정됩니다. Iᴳ와 Gᶜ는 산출량을 사용하고(Y=C+I+Iᴳ+Gᶜ), Gᵀ는
   소득을 가계로 옮길 뿐입니다.
-- **가계 유형(항목 E)**: 고소득 가계(비중 λᴴ = 1 − λᴹ − λᴸ; 자본의 나머지 소유, 저축 결정, 자본소득세와
-  τⁿ의 노동소득세, 현금이전 없음), 중간소득 가계(λᴹ; 자본의 고정 지분(항목 E3, 기본값 30%)을 수동적으로
+- **가계 유형(항목 D2a와 D2b)**: 고소득 가계(비중 λᴴ = 1 − λᴹ − λᴸ; 자본의 나머지 소유, 저축 결정, 자본소득세와
+  τⁿ의 노동소득세, 현금이전 없음), 중간소득 가계(λᴹ; 자본의 고정 지분(항목 D3, 기본값 30%)을 수동적으로
   보유하여 순배당을 받음, 스스로 저축하지 않음, 자본소득세와 h·τⁿ의 노동소득세, 현금이전 중 항목 A3의 몫),
   저소득 가계(λᴸ; 자본 없음, 저축 없음, hᴸ·τⁿ의 노동소득세, 현금이전 Gᵀ의 나머지)입니다. 모두 소비세와 정액세를
   내고 Gᶜ의 혜택을 받습니다. 이행경로는 정상상태 주위에서 *수치적으로* 선형화합니다.
@@ -2211,9 +2212,9 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   in item A3, 20% by default, to middle-income households). The three
   shares are typed in as percentages; if they don't add up to 100% they are rescaled
   proportionally. Iᴳ and Gᶜ use up output (Y=C+I+Iᴳ+Gᶜ); Gᵀ only moves income.
-- **Household types (item E)**: high income (share λᴴ = 1 − λᴹ − λᴸ; own the rest of the
+- **Household types (items D2a and D2b)**: high income (share λᴴ = 1 − λᴹ − λᴸ; own the rest of the
   capital, decide all saving, pay the capital tax and the labor tax at τⁿ, no cash
-  transfer), middle income (λᴹ; hold a fixed share of the capital passively, item E3,
+  transfer), middle income (λᴹ; hold a fixed share of the capital passively, item D3,
   30% by default, and receive its net payout; do not save on their own; pay the capital
   tax and the labor tax at h·τⁿ; the item-A3 share of the cash transfer) and low
   income (λᴸ; no capital, no saving, labor tax at hᴸ·τⁿ, the rest of the cash transfer Gᵀ). Everyone pays the
