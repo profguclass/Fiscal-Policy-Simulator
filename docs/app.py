@@ -397,7 +397,7 @@ def benchmark_dialog():
                "유지되며 다른 사용자에게는 영향을 주지 않습니다."))
     k = lambda name: f"bench_{name}_{st.session_state['reset_version']}"
     st.markdown(L("**A. Public expenditures**", "**A. 정부지출**"))
-    s_G_b = st.slider(L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 50.0,
+    s_G_b = st.slider(L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 49.0,
                       bench["s_G"], 1.0, key=k("s_G"))
     st.markdown(L("A2. Composition of G (%)", "A2. G의 구성 (%)"))
     c1, c2, c3 = st.columns(3)
@@ -439,7 +439,7 @@ def benchmark_dialog():
         kM_b = st.slider(L("E3. Middle-income share of capital (%)", "E3. 중간소득 가계의 자본 지분 (%)"),
                          0.0, 90.0, float(bench.get("kM", DEFAULT_BENCH["kM"])), 5.0, key=k("kM"))
         theta_G_b = st.slider(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"),
-                              0.00, 0.40, bench["theta_G"], 0.01, key=k("theta_G"))
+                              0.00, 0.20, bench["theta_G"], 0.01, key=k("theta_G"))
     tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
     b1, b2 = st.columns(2)
     if b1.button(L("Apply", "적용"), type="primary", use_container_width=True):
@@ -504,7 +504,7 @@ if "bench" in st.session_state:
 a_box = st.sidebar.container(border=True)  # section A in its own box
 a_box.subheader(L("A. Public expenditures", "A. 정부지출"))
 s_G_new_pct = a_box.slider(
-    L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 50.0,
+    L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 49.0,
     dflt("s_G_new_pct", BENCH_s_G_pct), 1.0,
     help=L(f"Government spending before the change in item C. The benchmark is G/Y = "
            f"{BENCH_s_G_pct:.0f}%. The current economy that Sections S1 and S2 compare "
@@ -796,23 +796,18 @@ kM_pct = exo_box.slider(
 
 # F. theta_G -----------------------------------------------------------------
 theta_G = exo_box.slider(
-    L("**F. Public-capital productivity, θ_G**", "**F. 공공자본 생산성, θ_G**"), 0.00, 0.40,
+    L("**F. Public-capital productivity, θ_G**", "**F. 공공자본 생산성, θ_G**"), 0.00, 0.20,
     dflt("theta_G", BENCH_theta_G), 0.01,
     help=L("Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂, with public capital measured relative to a fixed "
            "reference K̄ᴳ of about half the benchmark's public capital, so a higher θG makes "
            "public capital more productive and raises output. θG=0 means public investment "
            "is a pure resource cost with no productivity effect. With θG>0, public "
-           "investment (item A2) must be above 0%. Empirical estimates are mostly 0.05–0.15; "
-           "values up to θK = 0.42 are for experiments. A large change from the benchmark "
-           "(above about 0.28 here) is too far for the transition path in S2; to study a "
-           "high θG, set it in the ⚙ benchmark as well.",
+           "investment (item A2) must be above 0%. Empirical estimates are mostly 0.05–0.15.",
            "Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂이며, 공공자본은 기준 경제 공공자본의 약 절반인 고정된 "
            "기준량 K̄ᴳ에 대한 비율로 측정됩니다. 따라서 θG가 높을수록 공공자본의 생산성이 "
            "높아지고 산출량이 늘어납니다. θG=0이면 공공투자는 생산성 효과가 없는 순수한 "
            "자원 비용입니다. θG>0이면 공공투자(항목 A2)가 0%보다 커야 합니다. 실증 추정치는 "
-           "대체로 0.05~0.15이며, θK = 0.42에 가까운 값은 실험용입니다. 기준 경제에서 크게 "
-           "바꾸면(여기서는 약 0.28 초과) S2의 이행경로를 계산할 수 없으므로, 높은 θG를 "
-           "분석하려면 ⚙ 기준 경제에서도 함께 설정하세요."),
+           "대체로 0.05~0.15입니다."),
     key=wkey("theta_G"),
 )
 
