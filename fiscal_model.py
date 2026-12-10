@@ -68,7 +68,7 @@ reduced-form transition matrix (King-Plosser-Rebelo / Blanchard-Kahn method).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Optional, Union
 
 import numpy as np
@@ -207,6 +207,13 @@ class SteadyState:
     NH: float
     NM: float
     NL: float
+    # Shares (capital, labor, consumption, lump-sum) that finance spending above this
+    # steady state's G along a path (item C4); None means the same as tax_mix.
+    tax_mix_d: Optional[tuple] = None
+
+    @property
+    def mix_d(self) -> tuple:
+        return self.tax_mix if self.tax_mix_d is None else self.tax_mix_d
 
     @property
     def theta_1(self) -> float:
@@ -427,15 +434,17 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     capital fund's net payout (1-tau_k)*R*K - I, of which middle-income households
     receive the share k_M. The
     capital-tax rate is f_K*G / (theta_K*Y), since rental income is theta_K*Y. The
-    lump-sum tax is f_L*G per person."""
+    lump-sum tax is f_L*G per person. Along a path, spending above ss.G is financed by
+    the shares ss.mix_d instead (item C4)."""
     lam_H, lam_M, lam_L = ss.shares
     theta_L, phi, h = ss.theta_L, ss.phi, ss.htm_share
-    f_K, f_N, f_C, f_L = ss.tax_mix
     K, CH, KG = ss.K * np.exp(k), ss.CH * np.exp(c), ss.KG * np.exp(kg)
     u_IG, u_GC, u_GT = u
     IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
     G = IG + GC + GT
-    T = f_L * G
+    # Revenue each tax must raise: its share of ss.G, plus its share (mix_d) of the
+    # spending above ss.G -- the same as f*G when mix_d is tax_mix.
+    R_K, R_N, R_C, T = (f * ss.G + d * (G - ss.G) for f, d in zip(ss.tax_mix, ss.mix_d))
     base_Y = ss.A * K ** ss.theta_K * (KG ** ss.theta_G if (ss.theta_G > 0 and KG > 0) else 1.0)
 
     def block(x):
@@ -453,9 +462,9 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
         C = lam_H * CH + lam_M * CM + lam_L * CL
         base = lam_H * wH * NH + h * lam_M * wM * NM + ss.htm_share_L * lam_L * wL * NL
         resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, lam_L * NL / N2 - 1.0,
-                 (tau_n * base - f_N * G) / ss.Y, ((p - 1.0) * C - f_C * G) / ss.Y,
+                 (tau_n * base - R_N) / ss.Y, ((p - 1.0) * C - R_C) / ss.Y,
                  # payout = after-tax rental income (1-tau_k)*theta_K*Y - investment
-                 (D - (ss.theta_K * Y - f_K * G - (Y - C - IG - GC))) / ss.Y]
+                 (D - (ss.theta_K * Y - R_K - (Y - C - IG - GC))) / ss.Y]
         return dict(Y=Y, wH=wH, wM=wM, wL=wL, tau_n=tau_n, p=p, NH=NH, NM=NM,
                     NL=NL, CH=CH, CM=CM, CL=CL, C=C, D=D, resid=resid)
 
@@ -464,7 +473,7 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     e = block(_newton(lambda x: block(x)["resid"], x0))
     Y = e["Y"]
     e["N"] = lam_H * e["NH"] + lam_M * e["NM"] + lam_L * e["NL"]
-    e["tau_k"] = f_K * G / (ss.theta_K * Y)
+    e["tau_k"] = R_K / (ss.theta_K * Y)
     e["I"] = Y - e["C"] - IG - GC
     e["Knext"] = (1.0 - ss.delta) * K + e["I"]
     e["R"] = 1.0 + (1.0 - e["tau_k"]) * ss.theta_K * Y / K - ss.delta
@@ -687,20 +696,34 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
                    f_new: Optional[tuple] = None, htm_share: float = HTM_LABOR_TAX_SHARE,
                    sigma: float = SIGMA, kshare_M: float = KSHARE_M,
                    htm_share_L: float = HTM_L_TAX_SHARE,
-                   gt_share_M: float = GT_SHARE_M) -> PolicyExperiment:
+                   gt_share_M: float = GT_SHARE_M,
+                   financing_change: Optional[Financing] = None) -> PolicyExperiment:
     """Full comparative-steady-state + transition-path experiment for a change in total
     government spending from s_G_old, with composition fractions (f_IG, f_GC, f_GT), to
     s_G_new, with composition f_new = (f_IG, f_GC, f_GT) of the new total (by default
     the same fractions). A temporary change raises each part of G by its change between
-    the two steady states."""
+    the two steady states. financing_change (item C4) is the tax mix of the change itself:
+    the new steady state raises s_G_old*Y with `financing` and (s_G_new - s_G_old)*Y with
+    it, and a temporary change is financed by it while it lasts. By default the change is
+    financed like the rest."""
     mix = _tax_mix(financing)
+    mix_new = mix
+    if financing_change is not None:
+        d = _tax_mix(financing_change)
+        mix_new = tuple((s_G_old * f + (s_G_new - s_G_old) * x) / s_G_new for f, x in zip(mix, d))
+        if min(mix_new) < -1e-12:
+            raise ValueError("The tax mix of the change (item C4) would make a tax's revenue "
+                             "negative.")
+        mix_new = tuple(max(v, 0.0) for v in mix_new)
     common = dict(phi=phi, lam_M=lam_M, lam_L=lam_L, htm_share=htm_share, sigma=sigma,
                   kshare_M=kshare_M, htm_share_L=htm_share_L, gt_share_M=gt_share_M)
     ss_old = steady_state_for_policy(theta_N, theta_N2, delta, r, A, theta_G, s_G_old, f_IG,
                                      f_GT, theta_L, mix, alpha_H, f_GC=f_GC, **common)
     nf_IG, nf_GC, nf_GT = (f_IG, f_GC, f_GT) if f_new is None else f_new
     ss_new = steady_state_for_policy(theta_N, theta_N2, delta, r, A, theta_G, s_G_new, nf_IG,
-                                     nf_GT, theta_L, mix, alpha_H, f_GC=nf_GC, **common)
+                                     nf_GT, theta_L, mix_new, alpha_H, f_GC=nf_GC, **common)
+    if financing_change is not None and not permanent:
+        ss_old = replace(ss_old, tax_mix_d=d)  # the temporary change is financed by C4
 
     dY = ss_new.Y - ss_old.Y
     dG = ss_new.G - ss_old.G
@@ -768,7 +791,7 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
         R = ss.theta_K * e["Y"] / K  # rental rate of capital
         KH = (1.0 - ss.kshare_M) * K / lam_H  # capital per high-income household
         KM = ss.kshare_M * K / lam_M          # capital per middle-income household
-        T = ss.tax_mix[3] * (IG + GC + GT)
+        T = ss.tax_mix[3] * ss.G + ss.mix_d[3] * (IG + GC + GT - ss.G)
         wH, wM, wL = e["wH"], e["wM"], e["wL"]
         rows.append(dict(
             Y=e["Y"], N=e["N"], wH=wH, wM=wM, wL=wL,

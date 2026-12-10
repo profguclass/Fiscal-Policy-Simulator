@@ -15,7 +15,7 @@ the long run and year by year along the transition.
 |---|---|
 | A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2); the share of the cash transfer paid to middle-income households, g (A3) |
 | B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle- and low-income households' labor-tax rates as percentages h (B2) and hᴸ (B3) of the high-income rate |
-| C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3) |
+| C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3); which taxes finance the change, as shares of it (C4; left at zero, like B1) |
 | D | How much households value in-kind transfer, φ |
 | E | Shares of middle- and low-income households, λᴹ (E1) and λᴸ (E2), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; and the middle-income share of private capital, k (E3) |
 | F | Public-capital productivity, θ_G |
@@ -63,7 +63,7 @@ both, and compares the multipliers.
   equilibrium. The Welfare tab shows each year's welfare and the welfare
   accumulated up to that year.
 - **S3. Multiplier Effect of Government Spending:** changes G/Y by item C
-  (a rise or a cut, split as in C3, permanent or temporary per C2) in both (A)
+  (a rise or a cut, split as in C3, financed as in C4, permanent or temporary per C2) in both (A)
   and the current settings at G/Y = A1,
   holding everything else fixed. For S1's variables except inequality and welfare, it reports the
   multipliers ΔX/ΔG, the change in X per dollar of the change in spending,

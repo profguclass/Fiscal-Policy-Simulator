@@ -867,8 +867,9 @@ def render(ko=False):
     **Which economies are compared.** Section S1 compares two steady states: **(A) the
     benchmark** and **(B) the current settings** of the panel, with the calibrated numbers
     of A.8 the same in both. Sections S2 and S3 then apply the change in item C to an
-    economy. Items C1 to C3 say how much G/Y changes, for how long, and how the change is
-    split across Iᴳ, Gᶜ and Gᵀ (left at zero, it is split like item A2). A temporary change
+    economy. Items C1 to C4 say how much G/Y changes, for how long, how the change is
+    split across Iᴳ, Gᶜ and Gᵀ (left at zero, it is split like item A2), and which taxes
+    finance it (left at zero, it is financed like item B1). A temporary change
     lasts the chosen number of years and then G/Y returns to item A1; every other setting
     is treated as permanent, because nothing in the model makes a tax mix or a population
     share revert.
@@ -896,8 +897,9 @@ def render(ko=False):
 
     **어떤 경제를 비교하는가.** S1은 두 정상상태, 즉 **(A) 기준 경제**와 제어판의 **(B) 현재
     설정**을 비교하며, 둘 다 A.8의 보정값이 같습니다. 이어서 S2와 S3은 항목 C의 변화를 경제에
-    적용합니다. 항목 C1~C3은 G/Y가 얼마나, 얼마 동안 변하는지, 그리고 그 변화를 Iᴳ, Gᶜ, Gᵀ에
-    어떻게 나누는지(모두 0이면 항목 A2처럼 나눔)를 정합니다. 일시적 변화는 정한 연수 동안 지속된 뒤
+    적용합니다. 항목 C1~C4는 G/Y가 얼마나, 얼마 동안 변하는지, 그 변화를 Iᴳ, Gᶜ, Gᵀ에
+    어떻게 나누는지(모두 0이면 항목 A2처럼 나눔), 그리고 어떤 세금으로 조달하는지(모두 0이면
+    항목 B1처럼 조달)를 정합니다. 일시적 변화는 정한 연수 동안 지속된 뒤
     G/Y가 항목 A1로 돌아갑니다. 다른 모든 설정은 영구적인 것으로 다룹니다. 모형 안에는 세수 구성이나
     인구 비중을 되돌릴 장치가 없기 때문입니다.
 

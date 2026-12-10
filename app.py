@@ -7,6 +7,7 @@ shape the whole economy.
 Runs in the browser via stlite: build the site with  python build_stlite.py
 """
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -396,7 +397,7 @@ def benchmark_dialog():
                "유지되며 다른 사용자에게는 영향을 주지 않습니다."))
     k = lambda name: f"bench_{name}_{st.session_state['reset_version']}"
     st.markdown(L("**A. Public expenditures**", "**A. 정부지출**"))
-    s_G_b = st.slider(L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 40.0,
+    s_G_b = st.slider(L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 50.0,
                       bench["s_G"], 1.0, key=k("s_G"))
     st.markdown(L("A2. Composition of G (%)", "A2. G의 구성 (%)"))
     c1, c2, c3 = st.columns(3)
@@ -438,7 +439,7 @@ def benchmark_dialog():
         kM_b = st.slider(L("E3. Middle-income share of capital (%)", "E3. 중간소득 가계의 자본 지분 (%)"),
                          0.0, 90.0, float(bench.get("kM", DEFAULT_BENCH["kM"])), 5.0, key=k("kM"))
         theta_G_b = st.slider(L("F. Public-capital productivity, θ_G", "F. 공공자본 생산성, θ_G"),
-                              0.00, 0.20, bench["theta_G"], 0.01, key=k("theta_G"))
+                              0.00, 0.40, bench["theta_G"], 0.01, key=k("theta_G"))
     tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
     b1, b2 = st.columns(2)
     if b1.button(L("Apply", "적용"), type="primary", use_container_width=True):
@@ -500,9 +501,10 @@ if "bench" in st.session_state:
 
 
 # A. Public expenditures: A1 total G/Y and A2 its composition -----------
-st.sidebar.subheader(L("A. Public expenditures", "A. 정부지출"))
-s_G_new_pct = st.sidebar.slider(
-    L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 40.0,
+a_box = st.sidebar.container(border=True)  # section A in its own box
+a_box.subheader(L("A. Public expenditures", "A. 정부지출"))
+s_G_new_pct = a_box.slider(
+    L("A1. Total gov't spending, G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 50.0,
     dflt("s_G_new_pct", BENCH_s_G_pct), 1.0,
     help=L(f"Government spending before the change in item C. The benchmark is G/Y = "
            f"{BENCH_s_G_pct:.0f}%. The current economy that Sections S1 and S2 compare "
@@ -514,8 +516,8 @@ s_G_new_pct = st.sidebar.slider(
     key=wkey("s_G_new_pct"))
 
 # A2. Composition of G -----------------------------------------------------
-st.sidebar.markdown(L("A2. Composition of G (%)", "A2. G의 구성 (%)"))
-comp_c1, comp_c2, comp_c3 = st.sidebar.columns(3)
+a_box.markdown(L("A2. Composition of G (%)", "A2. G의 구성 (%)"))
+comp_c1, comp_c2, comp_c3 = a_box.columns(3)
 in_IG = comp_c1.number_input(L("Invest. Iᴳ", "투자 Iᴳ"), 0.0, 100.0, dflt("in_IG", BENCH_f_IG_pct), 5.0,
                              key=wkey("in_IG"))
 in_GC = comp_c2.number_input(L("In-kind Gᶜ", "현물 Gᶜ"), 0.0, 100.0, dflt("in_GC", BENCH_f_GC_pct), 5.0,
@@ -524,17 +526,17 @@ in_GT = comp_c3.number_input(L("Cash Gᵀ", "현금 Gᵀ"), 0.0, 100.0, dflt("in
                              key=wkey("in_GT"))
 comp_total = in_IG + in_GC + in_GT
 if comp_total <= 0:
-    st.sidebar.error(L("At least one share must be positive; using 100% cash transfer.",
+    a_box.error(L("At least one share must be positive; using 100% cash transfer.",
                        "양수인 비중이 하나 이상 있어야 합니다. 현금이전 100%를 사용합니다."))
     in_IG, in_GC, in_GT, comp_total = 0.0, 0.0, 100.0, 100.0
 elif abs(comp_total - 100.0) > 1e-9:
-    st.sidebar.warning(L(f"The shares add up to {comp_total:.0f}%, not 100%, so they are "
+    a_box.warning(L(f"The shares add up to {comp_total:.0f}%, not 100%, so they are "
                          "rescaled proportionally.",
                          f"비중의 합이 100%가 아니라 {comp_total:.0f}%이므로 비례적으로 조정됩니다."))
 f_IG_pct = 100.0 * in_IG / comp_total
 f_GC_pct = 100.0 * in_GC / comp_total
 f_GT_pct = 100.0 * in_GT / comp_total
-gtM_pct = st.sidebar.number_input(
+gtM_pct = a_box.number_input(
     L("A3. Cash transfer to middle income (% of Gᵀ)", "A3. 중간소득 가계에 대한 현금이전 (Gᵀ 대비 %)"),
     0.0, 100.0, float(dflt("gtM_pct", BENCH_gtM_pct)), 5.0,
     help=L("The share of the cash transfer Gᵀ paid to middle-income households; low-income "
@@ -567,30 +569,31 @@ TAX_HELP = L("Each tax raises this share of government spending G every year. Th
              "중간소득 가계가 소유합니다(항목 E3). 소비세 τᶜ는 모든 가계의 소비에 부과됩니다. 정액세 T는 소득이나 "
              "소비와 관계없이 모든 가계가 1인당 같은 금액을 내므로, 누구의 노동이나 저축의 보상도 "
              "바꾸지 않습니다.")
-st.sidebar.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
-st.sidebar.markdown(L("B1. Tax mix of gov't revenue (%)", "B1. 세수 구성 (%)"))
-tax_c1, tax_c2 = st.sidebar.columns(2)
+b_box = st.sidebar.container(border=True)  # section B in its own box
+b_box.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
+b_box.markdown(L("B1. Tax mix of gov't revenue (%)", "B1. 세수 구성 (%)"))
+tax_c1, tax_c2 = b_box.columns(2)
 in_N = tax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_N", BENCH_f_N_pct), 5.0,
                            key=wkey("in_N"))
 in_K = tax_c2.number_input(L("Capital", "자본"), 0.0, 100.0, dflt("in_K", BENCH_f_K_pct), 5.0,
                            key=wkey("in_K"))
-tax_c3, tax_c4 = st.sidebar.columns(2)
+tax_c3, tax_c4 = b_box.columns(2)
 in_C = tax_c3.number_input(L("Consumption", "소비"), 0.0, 100.0, dflt("in_C", BENCH_f_C_pct), 5.0,
                            key=wkey("in_C"))
 in_L = tax_c4.number_input(L("Lump-sum", "정액"), 0.0, 100.0, dflt("in_L", BENCH_f_L_pct), 5.0,
                            key=wkey("in_L"))
 tax_total = in_K + in_N + in_C + in_L
 if tax_total <= 0:
-    st.sidebar.error(L("At least one share must be positive; using the benchmark's shares.",
+    b_box.error(L("At least one share must be positive; using the benchmark's shares.",
                        "양수인 비중이 하나 이상 있어야 합니다. 기준 경제의 비중을 사용합니다."))
     in_K, in_N, in_C, in_L = BENCH_f_K_pct, BENCH_f_N_pct, BENCH_f_C_pct, BENCH_f_L_pct
     tax_total = in_K + in_N + in_C + in_L
 elif abs(tax_total - 100.0) > 1e-9:
-    st.sidebar.warning(L(f"The shares add up to {tax_total:.0f}%, not 100%, so they are "
+    b_box.warning(L(f"The shares add up to {tax_total:.0f}%, not 100%, so they are "
                          "rescaled proportionally.",
                          f"비중의 합이 100%가 아니라 {tax_total:.0f}%이므로 비례적으로 조정됩니다."))
 tax_mix_v = (in_K / tax_total, in_N / tax_total, in_C / tax_total, in_L / tax_total)
-htm_pct = st.sidebar.number_input(
+htm_pct = b_box.number_input(
     L("B2. Middle-income labor-tax rate, h (% of high-income τⁿ)",
       "B2. 중간소득 가계의 노동소득세율, h (고소득 가계 τⁿ 대비 %)"),
     0.0, 100.0, dflt("htm_pct", BENCH_htm_pct), 5.0,
@@ -603,7 +606,7 @@ htm_pct = st.sidebar.number_input(
            "뜻합니다. h가 낮을수록 노동소득세는 "
            "더 누진적이지만, 같은 세수를 거두려면 고소득 가계의 세율 τⁿ가 올라가야 합니다."),
     key=wkey("htm_pct"))
-htmL_pct = st.sidebar.number_input(
+htmL_pct = b_box.number_input(
     L("B3. Low-income labor-tax rate, hᴸ (% of high-income τⁿ)",
       "B3. 저소득 가계의 노동소득세율, hᴸ (고소득 가계 τⁿ 대비 %)"),
     0.0, 100.0, float(dflt("htmL_pct", BENCH_htmL_pct)), 5.0,
@@ -619,9 +622,10 @@ htmL_pct = st.sidebar.number_input(
     key=wkey("htmL_pct"))
 
 # C. Change in G/Y ------------------------------------------------------------
-st.sidebar.subheader(L("C. Change in G/Y", "C. G/Y 변화"))
+c_box = st.sidebar.container(border=True)  # section C in its own box
+c_box.subheader(L("C. Change in G/Y", "C. G/Y 변화"))
 # C1. Down to -5 points: G/Y = A1 + C1 is at least 5%, so it stays positive.
-dG_pct = st.sidebar.number_input(
+dG_pct = c_box.number_input(
     L("C1 Change by %p", "C1 변화폭 (%p)"), -5.0, 5.0, dflt("dG_pct", 0.0), 0.5,
     help=L("A change in G/Y, in percentage points, on top of item A1: positive is a rise "
            "in spending, negative a cut. Sections S1 and S2 use G/Y = A1 + C1 as the current "
@@ -635,7 +639,7 @@ dG_pct = st.sidebar.number_input(
     key=wkey("dG_pct"))
 
 # C2 Duration of the change in item C (only the change is temporary; A1 stays). --
-duration_label = st.sidebar.radio(
+duration_label = c_box.radio(
     L("C2 Duration of the change", "C2 변화의 지속 기간"), ["Permanent", "Temporary"],
     index=["Permanent", "Temporary"].index(dflt("duration_label", "Permanent")),
     format_func=lambda x: L(x, {"Permanent": "영구", "Temporary": "일시"}[x]),
@@ -648,13 +652,13 @@ duration_label = st.sidebar.radio(
 permanent = duration_label == "Permanent"
 duration_years = 4
 if not permanent:
-    duration_years = st.sidebar.slider(L("Duration (years)", "기간 (년)"), 1, 20,
+    duration_years = c_box.slider(L("Duration (years)", "기간 (년)"), 1, 20,
                                        dflt("duration_years", 4), 1, key=wkey("duration_years"))
 
 
 # C3 Composition of the change, in percentage points of output. Left at zero, the
 # change is split like the composition in item A2.
-st.sidebar.markdown(L("C3 Composition of the change (%p)", "C3 변화의 구성 (%p)"), help=L(
+c_box.markdown(L("C3 Composition of the change (%p)", "C3 변화의 구성 (%p)"), help=L(
     "How the change in item C1 splits across the three parts of G, in percentage points "
     "of output: e.g. a 1%p rise split 0.3, 0.5 and 0.2. If these don't add up to C1 they "
     "are rescaled proportionally; left at 0, the change is split like the composition in "
@@ -662,7 +666,7 @@ st.sidebar.markdown(L("C3 Composition of the change (%p)", "C3 변화의 구성 
     "항목 C1의 변화를 G의 세 부분에 어떻게 나눌지를 산출량 대비 %포인트로 정합니다. 예: "
     "1%p 증가를 0.3, 0.5, 0.2로 나눔. 합이 C1과 다르면 비례적으로 조정되고, 모두 0이면 "
     "항목 A2의 구성대로 나뉩니다."))
-dchg_c1, dchg_c2, dchg_c3 = st.sidebar.columns(3)
+dchg_c1, dchg_c2, dchg_c3 = c_box.columns(3)
 in_dIG = dchg_c1.number_input(L("Invest. Iᴳ", "투자 Iᴳ"), -5.0, 5.0, dflt("in_dIG", 0.0), 0.1,
                               key=wkey("in_dIG"))
 in_dGC = dchg_c2.number_input(L("In-kind Gᶜ", "현물 Gᶜ"), -5.0, 5.0, dflt("in_dGC", 0.0), 0.1,
@@ -672,18 +676,56 @@ in_dGT = dchg_c3.number_input(L("Cash Gᵀ", "현금 Gᵀ"), -5.0, 5.0, dflt("in
 dchg_total = in_dIG + in_dGC + in_dGT
 if dG_pct == 0:
     if (in_dIG, in_dGC, in_dGT) != (0.0, 0.0, 0.0):
-        st.sidebar.info(L("C1 is 0, so there is no change to split and C3 is not used.",
+        c_box.info(L("C1 is 0, so there is no change to split and C3 is not used.",
                           "C1이 0이므로 나눌 변화가 없어 C3은 사용되지 않습니다."))
     dX_pct = (0.0, 0.0, 0.0)
 elif abs(dchg_total) < 1e-12:
     dX_pct = tuple(dG_pct * f / 100.0 for f in (f_IG_pct, f_GC_pct, f_GT_pct))
 else:
     if abs(dchg_total - dG_pct) > 1e-9:
-        st.sidebar.warning(L(f"C3 adds up to {dchg_total:+.2f}%p, not C1's {dG_pct:+.2f}%p, so it "
+        c_box.warning(L(f"C3 adds up to {dchg_total:+.2f}%p, not C1's {dG_pct:+.2f}%p, so it "
                              "is rescaled proportionally.",
                              f"C3의 합이 C1의 {dG_pct:+.2f}%p가 아니라 {dchg_total:+.2f}%p이므로 "
                              "비례적으로 조정됩니다."))
     dX_pct = tuple(dG_pct * x / dchg_total for x in (in_dIG, in_dGC, in_dGT))
+
+# C4 Tax mix of the change: which taxes finance item C1. Left at zero, the change is
+# financed like the rest of spending (item B1).
+c_box.markdown(L("C4 Tax mix of the change (%)", "C4 변화의 세수 구성 (%)"), help=L(
+    "Which taxes pay for the change in item C1 (or are cut, if C1 is negative), as shares "
+    "of the change: labor / capital / consumption / lump-sum. Spending at A1 is still "
+    "financed by item B1, so the current economy's overall tax mix is "
+    "(A1·B1 + C1·C4)/(A1 + C1). A temporary change is financed by C4 while it lasts. If "
+    "these don't add up to 100% they are rescaled proportionally; left at 0, the change is "
+    "financed like item B1.",
+    "항목 C1의 변화를 어떤 세금으로 조달할지(C1이 음수이면 어떤 세금을 줄일지) 변화분 대비 "
+    "비율로 정합니다: 노동 / 자본 / 소비 / 정액. A1 수준의 지출은 여전히 항목 B1로 조달하므로, "
+    "현재 경제의 전체 세수 구성은 (A1·B1 + C1·C4)/(A1 + C1)입니다. 일시적 변화는 그 기간 동안 "
+    "C4로 조달합니다. 합이 100%가 아니면 비례적으로 조정되고, 모두 0이면 항목 B1처럼 조달합니다."))
+dtax_c1, dtax_c2 = c_box.columns(2)
+in_dN = dtax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_dN", 0.0), 5.0,
+                             key=wkey("in_dN"))
+in_dK = dtax_c2.number_input(L("Capital", "자본"), 0.0, 100.0, dflt("in_dK", 0.0), 5.0,
+                             key=wkey("in_dK"))
+dtax_c3, dtax_c4 = c_box.columns(2)
+in_dC = dtax_c3.number_input(L("Consumption", "소비"), 0.0, 100.0, dflt("in_dC", 0.0), 5.0,
+                             key=wkey("in_dC"))
+in_dL = dtax_c4.number_input(L("Lump-sum", "정액"), 0.0, 100.0, dflt("in_dL", 0.0), 5.0,
+                             key=wkey("in_dL"))
+dtax_total = in_dK + in_dN + in_dC + in_dL
+dtax_mix_v = None  # None: the change is financed like item B1
+if dG_pct == 0:
+    if dtax_total > 0:
+        c_box.info(L("C1 is 0, so there is no change to finance and C4 is not used.",
+                          "C1이 0이므로 조달할 변화가 없어 C4는 사용되지 않습니다."))
+elif dtax_total > 0:
+    if abs(dtax_total - 100.0) > 1e-9:
+        c_box.warning(L(f"C4 adds up to {dtax_total:.0f}%, not 100%, so it is rescaled "
+                             "proportionally.",
+                             f"C4의 합이 100%가 아니라 {dtax_total:.0f}%이므로 비례적으로 "
+                             "조정됩니다."))
+    dtax_mix_v = (in_dK / dtax_total, in_dN / dtax_total, in_dC / dtax_total,
+                  in_dL / dtax_total)
 
 # Exogenous parameters (items D-F): features of the economy rather than policy choices,
 # grouped in their own box. -------------------------------------------------
@@ -754,17 +796,23 @@ kM_pct = exo_box.slider(
 
 # F. theta_G -----------------------------------------------------------------
 theta_G = exo_box.slider(
-    L("**F. Public-capital productivity, θ_G**", "**F. 공공자본 생산성, θ_G**"), 0.00, 0.20,
+    L("**F. Public-capital productivity, θ_G**", "**F. 공공자본 생산성, θ_G**"), 0.00, 0.40,
     dflt("theta_G", BENCH_theta_G), 0.01,
     help=L("Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂, with public capital measured relative to a fixed "
            "reference K̄ᴳ of about half the benchmark's public capital, so a higher θG makes "
            "public capital more productive and raises output. θG=0 means public investment "
            "is a pure resource cost with no productivity effect. With θG>0, public "
-           "investment (item A2) must be above 0%.",
+           "investment (item A2) must be above 0%. Empirical estimates are mostly 0.05–0.15; "
+           "values up to θK = 0.42 are for experiments. A large change from the benchmark "
+           "(above about 0.28 here) is too far for the transition path in S2; to study a "
+           "high θG, set it in the ⚙ benchmark as well.",
            "Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂이며, 공공자본은 기준 경제 공공자본의 약 절반인 고정된 "
            "기준량 K̄ᴳ에 대한 비율로 측정됩니다. 따라서 θG가 높을수록 공공자본의 생산성이 "
            "높아지고 산출량이 늘어납니다. θG=0이면 공공투자는 생산성 효과가 없는 순수한 "
-           "자원 비용입니다. θG>0이면 공공투자(항목 A2)가 0%보다 커야 합니다."),
+           "자원 비용입니다. θG>0이면 공공투자(항목 A2)가 0%보다 커야 합니다. 실증 추정치는 "
+           "대체로 0.05~0.15이며, θK = 0.42에 가까운 값은 실험용입니다. 기준 경제에서 크게 "
+           "바꾸면(여기서는 약 0.28 초과) S2의 이행경로를 계산할 수 없으므로, 높은 θG를 "
+           "분석하려면 ⚙ 기준 경제에서도 함께 설정하세요."),
     key=wkey("theta_G"),
 )
 
@@ -774,7 +822,8 @@ current = dict(tax_mix_v=tax_mix_v, theta_G=theta_G,
                s_G_new_pct=s_G_new_pct, dG_pct=dG_pct, permanent=permanent,
                duration_years=duration_years, f_IG_pct=f_IG_pct, f_GC_pct=f_GC_pct,
                f_GT_pct=f_GT_pct, dX_pct=dX_pct, phi=phi, lam_M=lam_M, lam_L=lam_L,
-               htm_pct=htm_pct, kM_pct=kM_pct, htmL_pct=htmL_pct, gtM_pct=gtM_pct)
+               htm_pct=htm_pct, kM_pct=kM_pct, htmL_pct=htmL_pct, gtM_pct=gtM_pct,
+               dtax_mix_v=dtax_mix_v)
 if run_clicked or "applied" not in st.session_state:
     st.session_state["applied"] = current
 applied = st.session_state["applied"]
@@ -782,8 +831,8 @@ if applied != current:
     run_note.warning(L("Settings changed. Click **▶ Run** to update the results.",
                        "설정이 바뀌었습니다. 결과를 갱신하려면 **▶ 실행**을 누르세요."))
 (tax_mix_v, theta_G, s_G_new_pct, dG_pct, permanent, duration_years,
- f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam_M, lam_L, htm_pct, kM_pct, htmL_pct, gtM_pct) = (
-    applied[k] for k in current)
+ f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam_M, lam_L, htm_pct, kM_pct, htmL_pct, gtM_pct,
+ dtax_mix_v) = (applied.get(k) for k in current)
 
 # --------------------------------------------------------------------------
 # Solve the model
@@ -820,6 +869,22 @@ def changed_composition(s_G, f_IG, f_GC, f_GT):
                            "다르게 나누세요."))
     total = s_G + dG_pct / 100.0
     return tuple(max(x, 0.0) / total for x in parts)
+
+def changed_tax_mix(s_G, mix):
+    """Overall tax mix after item C's change: s_G·Y raised with `mix` (item B1) and the
+    change C1·Y with item C4, as shares of the new total s_G + C1."""
+    if dtax_mix_v is None:
+        return mix
+    total = s_G + dG_pct / 100.0
+    new = [(s_G * f + dG_pct / 100.0 * d) / total for f, d in zip(mix, dtax_mix_v)]
+    if min(new) < -1e-12:
+        raise ValueError(L("Item C4 cuts a tax by more than it raises at A1: a cut in G (C1 "
+                           "below 0) can only reduce taxes that B1 uses. Change C4 or B1.",
+                           "항목 C4가 A1에서 걷는 것보다 많이 세금을 줄입니다. G 삭감(C1이 "
+                           "0보다 작음)은 B1이 사용하는 세금만 줄일 수 있습니다. C4나 B1을 "
+                           "바꾸세요."))
+    return tuple(max(x, 0.0) for x in new)
+
 
 BENCH_f_IG, BENCH_f_GC, BENCH_f_GT = BENCH_f_IG_pct / 100.0, BENCH_f_GC_pct / 100.0, BENCH_f_GT_pct / 100.0
 BENCH_s_G = BENCH_s_G_pct / 100.0
@@ -1101,7 +1166,8 @@ def section2_experiment(**kw):
         theta_G=theta_G_v, s_G_old=s_G_new_v, s_G_new=s_G_up_v, f_IG=f_IG_v, f_GT=f_GT_v,
         theta_L=theta_L_bench, alpha_H=alpha_H_bench, financing=tax_mix_v, T_sim=200,
         f_GC=f_GC_v, phi=phi_v, lam_M=lam_M_v, lam_L=lam_L_v, f_new=f_up_v,
-        htm_share=htm_v, sigma=SIGMA, kshare_M=kM_v, htm_share_L=htmL_v, gt_share_M=gtM_v, **kw)
+        htm_share=htm_v, sigma=SIGMA, kshare_M=kM_v, htm_share_L=htmL_v, gt_share_M=gtM_v,
+        financing_change=dtax_mix_v, **kw)
 
 
 CURRENT = dict(A=A_v, theta_G=theta_G_v, tax_mix=tax_mix_v, phi=phi_v, lam_M=lam_M_v,
@@ -1109,6 +1175,7 @@ CURRENT = dict(A=A_v, theta_G=theta_G_v, tax_mix=tax_mix_v, phi=phi_v, lam_M=lam
 try:
     # The current economy's composition after item C's change (A1 + C1, split by C3).
     f_up_v = changed_composition(s_G_new_v, f_IG_v, f_GC_v, f_GT_v)
+    tax_mix_up_v = changed_tax_mix(s_G_new_v, tax_mix_v)  # and its tax mix (B1 on A1, C4 on C1)
     experiment = section2_experiment(permanent=permanent, duration_years=duration_years)
     ss_old, ss_new, path = experiment.ss_old, experiment.ss_new, experiment.path
 except ValueError as exc:  # the steady state itself is infeasible
@@ -1122,7 +1189,7 @@ except RuntimeError as exc:  # raised by _solve_saddle_path only
     # instead of taking down the whole page.
     try:
         ss_old = ss_policy(s_G=s_G_new_v, f=(f_IG_v, f_GC_v, f_GT_v), **CURRENT)
-        ss_new = ss_policy(s_G=s_G_up_v, f=f_up_v, **CURRENT)
+        ss_new = ss_policy(s_G=s_G_up_v, f=f_up_v, **dict(CURRENT, tax_mix=tax_mix_up_v))
         path_error = str(exc)
     except Exception as exc2:  # noqa: BLE001 -- steady state itself is infeasible
         error = str(exc2)
@@ -1165,11 +1232,14 @@ try:
                              BENCH_kM, BENCH_htmL, BENCH_gtM)
     # The same (benchmark) calibration is used for "current settings" -- see theta_L_bench.
     # The current economy: the sidebar's settings with G/Y = A1 + C1.
-    ss_current = ss_policy(s_G=s_G_up_v, f=f_up_v, **CURRENT)
+    ss_current = ss_policy(s_G=s_G_up_v, f=f_up_v,
+                           **dict(CURRENT, tax_mix=changed_tax_mix(s_G_new_v, tax_mix_v)))
     # "Reverted" state under a TEMPORARY change in item C1: the current settings at
     # G/Y = A1, where G/Y returns once the change ends -- the true long-run anchor,
     # since financing/composition/θ_G don't revert (see regime_transition_path).
     ss_reverted = ss_policy(s_G=s_G_new_v, f=(f_IG_v, f_GC_v, f_GT_v), **CURRENT)
+    if dtax_mix_v is not None:  # a temporary change is financed by item C4 while it lasts
+        ss_reverted = replace(ss_reverted, tax_mix_d=dtax_mix_v)
 except Exception as exc:  # noqa: BLE001
     benchmark_error = str(exc)
 
@@ -1218,7 +1288,12 @@ def settings_comparison():
     how = (L("permanent", "영구") if permanent
            else L(f"temporary, {duration_years} year(s)", f"일시, {duration_years}년"))
     shock = f"{diff(0, dG_pct, '%p')}, {how}; {L('split', '구성')} {triple(dX_pct)}%p"
-    c_item = L("C. Change in G/Y (C1, C2, C3)", "C. G/Y 변화 (C1, C2, C3)")
+    if dtax_mix_v is None:
+        shock += L("; financed like B1", "; B1처럼 조달")
+    else:
+        dk, dn, dc, dl = (100 * x for x in dtax_mix_v)
+        shock += L("; financed ", "; 조달 ") + " / ".join(f"{x:.0f}" for x in (dn, dk, dc, dl)) + "%"
+    c_item = L("C. Change in G/Y (C1–C4)", "C. G/Y 변화 (C1~C4)")
     if dG_pct == 0:
         rows.append((c_item, L("none", "없음"), L("none", "없음"), "", ""))
     else:
@@ -1492,6 +1567,10 @@ else:
         cumulative_path = regime_transition_path(ss_benchmark, ss_current, ss_reverted=ss_reverted,
                                                   permanent=permanent, duration_years=duration_years,
                                                   T_sim=200)
+        # Exact levels along the path; a path that starts too far from its steady state
+        # (e.g. a large jump in θ_G) can leave a year's exact equations with no solution.
+        cumulative_perf = household_outcomes(ss_current if permanent else ss_reverted,
+                                             cumulative_path.state)
     except Exception as exc:  # noqa: BLE001
         cumulative_path = None
         # The same failure as Section S3's path is explained once, at the top of the page.
@@ -1504,7 +1583,7 @@ if not benchmark_error and cumulative_path is not None:
     cp = cumulative_path
     ss_end = ss_current if permanent else ss_reverted  # the equilibrium the path settles at
     # Exact levels along the path (taxes, R, incomes, inequality, welfare).
-    perf = household_outcomes(ss_end, cp.state)
+    perf = cumulative_perf
     perf_bench = household_outcomes(ss_benchmark, np.zeros((6, 1)))
     perf_bad = ~np.isfinite(perf["Y"]) | ~np.isfinite(perf["income_H"]) | ~np.isfinite(perf["CL"])
     perf_warning = L(
@@ -1871,6 +1950,7 @@ def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, 
     """S3's ΔG/Y experiment in one economy: G/Y from s_G changed by item C1. Returns
     (ss_old, ss_new, path); path is None when the saddle path cannot be solved."""
     f_new = changed_composition(s_G, f_IG, f_GC, f_GT)
+    changed_tax_mix(s_G, tax_mix)  # item C4 must leave every tax's revenue non-negative
     try:
         e = run_experiment(theta_N=theta_N_v, theta_N2=theta_N2_bench, delta=delta_v, r=r_v,
                            A=A, theta_G=theta_G, s_G_old=s_G, s_G_new=s_G + dG_pct / 100.0,
@@ -1878,13 +1958,14 @@ def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, 
                            financing=tax_mix, permanent=permanent, duration_years=duration_years,
                            T_sim=200, f_GC=f_GC, phi=phi, lam_M=lam_M, lam_L=lam_L, f_new=f_new,
                            htm_share=htm, sigma=SIGMA, kshare_M=kM, htm_share_L=htmL,
-                           gt_share_M=gtM)
+                           gt_share_M=gtM, financing_change=dtax_mix_v)
         return e.ss_old, e.ss_new, e.path
     except RuntimeError:  # the saddle path only: the steady states are still fine
         kw = dict(A=A, theta_G=theta_G, tax_mix=tax_mix, phi=phi, lam_M=lam_M, lam_L=lam_L, htm=htm,
                   kM=kM, htmL=htmL, gtM=gtM)
         return (ss_policy(s_G=s_G, f=(f_IG, f_GC, f_GT), **kw),
-                ss_policy(s_G=s_G + dG_pct / 100.0, f=f_new, **kw), None)
+                ss_policy(s_G=s_G + dG_pct / 100.0, f=f_new,
+                          **dict(kw, tax_mix=changed_tax_mix(s_G, tax_mix))), None)
 
 
 def year0_economy(ss0, ss1, pth):
