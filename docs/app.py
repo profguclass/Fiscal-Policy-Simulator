@@ -704,14 +704,14 @@ c_box.markdown(L("C4. Tax mix of the change (%p)", "C4. 변화분의 세입 구�
     "항목 B1로 조달합니다. 일시적 변화는 그 기간 동안 C4로 조달합니다. 합이 C1과 다르면 "
     "비례적으로 조정되고, 모두 0이면 항목 B1처럼 조달합니다."))
 dtax_c1, dtax_c2 = c_box.columns(2)
-in_dN = dtax_c1.number_input(L("Labor", "노동"), -5.0, 5.0, dflt("in_dN", 0.0), 0.1,
+in_dN = dtax_c1.number_input(L("Labor", "노동소득세"), -5.0, 5.0, dflt("in_dN", 0.0), 0.1,
                              key=wkey("in_dN"))
-in_dK = dtax_c2.number_input(L("Capital", "자본"), -5.0, 5.0, dflt("in_dK", 0.0), 0.1,
+in_dK = dtax_c2.number_input(L("Capital", "자본소득세"), -5.0, 5.0, dflt("in_dK", 0.0), 0.1,
                              key=wkey("in_dK"))
 dtax_c3, dtax_c4 = c_box.columns(2)
-in_dC = dtax_c3.number_input(L("Consumption", "소비"), -5.0, 5.0, dflt("in_dC", 0.0), 0.1,
+in_dC = dtax_c3.number_input(L("Consumption", "소비세"), -5.0, 5.0, dflt("in_dC", 0.0), 0.1,
                              key=wkey("in_dC"))
-in_dL = dtax_c4.number_input(L("Lump-sum", "정액"), -5.0, 5.0, dflt("in_dL", 0.0), 0.1,
+in_dL = dtax_c4.number_input(L("Lump-sum", "정액세"), -5.0, 5.0, dflt("in_dL", 0.0), 0.1,
                              key=wkey("in_dL"))
 dtax_total = in_dK + in_dN + in_dC + in_dL
 dtax_mix_v = None  # None: the change is financed like item B1
