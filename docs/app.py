@@ -397,9 +397,9 @@ def benchmark_dialog():
                "유지되며 다른 사용자에게는 영향을 주지 않습니다."))
     k = lambda name: f"bench_{name}_{st.session_state['reset_version']}"
     st.markdown(L("**A. Public expenditures**", "**A. 정부지출**"))
-    s_G_b = st.slider(L("A1. Government Size: G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 49.0,
+    s_G_b = st.slider(L("A1. Government Size: G/Y (%)", "A1. 정부 규모: G/Y (%)"), 10.0, 49.0,
                       bench["s_G"], 1.0, key=k("s_G"))
-    st.markdown(L("A2. Composition of expenditure (%)", "A2. G의 구성 (%)"))
+    st.markdown(L("A2. Composition of expenditure (%)", "A2. 세출 구성 (%)"))
     c1, c2, c3 = st.columns(3)
     f_IG = c1.number_input(L("Investment Iᴳ (%)", "투자 Iᴳ (%)"), 0.0, 100.0, bench["f_IG"], 5.0,
                            key=k("f_IG"))
@@ -412,7 +412,7 @@ def benchmark_dialog():
                             0.0, 100.0, float(bench.get("gtM", DEFAULT_BENCH["gtM"])), 5.0,
                             key=k("gtM"))
     st.markdown(L("**B. Public revenues**", "**B. 정부수입**"))
-    st.markdown(L("B1. Composition of revenue (%)", "B1. 세수 구성 (%)"))
+    st.markdown(L("B1. Composition of revenue (%)", "B1. 세입 구성 (%)"))
     c1, c2, c3, c4 = st.columns(4)
     f_N = c1.number_input(L("Labor (%)", "노동 (%)"), 0.0, 100.0, bench["f_N"], 5.0, key=k("f_N"))
     f_K = c2.number_input(L("Capital (%)", "자본 (%)"), 0.0, 100.0, bench["f_K"], 5.0, key=k("f_K"))
@@ -504,7 +504,7 @@ if "bench" in st.session_state:
 st.sidebar.subheader(L("A. Public expenditures", "A. 정부지출"))
 a_box = st.sidebar.container(border=True)  # section A in its own box
 s_G_new_pct = a_box.slider(
-    L("A1. Government Size: G/Y (%)", "A1. 총정부지출, G/Y (%)"), 10.0, 49.0,
+    L("A1. Government Size: G/Y (%)", "A1. 정부 규모: G/Y (%)"), 10.0, 49.0,
     dflt("s_G_new_pct", BENCH_s_G_pct), 1.0,
     help=L(f"Government spending before the change in item C. The benchmark is G/Y = "
            f"{BENCH_s_G_pct:.0f}%. The current economy that Sections S1 and S2 compare "
@@ -516,7 +516,7 @@ s_G_new_pct = a_box.slider(
     key=wkey("s_G_new_pct"))
 
 # A2. Composition of expenditure -----------------------------------------------------
-a_box.markdown(L("A2. Composition of expenditure (%)", "A2. G의 구성 (%)"))
+a_box.markdown(L("A2. Composition of expenditure (%)", "A2. 세출 구성 (%)"))
 comp_c1, comp_c2, comp_c3 = a_box.columns(3)
 in_IG = comp_c1.number_input(L("Invest. Iᴳ", "투자 Iᴳ"), 0.0, 100.0, dflt("in_IG", BENCH_f_IG_pct), 5.0,
                              key=wkey("in_IG"))
@@ -571,7 +571,7 @@ TAX_HELP = L("Each tax raises this share of government spending G every year. Th
              "바꾸지 않습니다.")
 st.sidebar.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
 b_box = st.sidebar.container(border=True)  # section B in its own box
-b_box.markdown(L("B1. Composition of revenue (%)", "B1. 세수 구성 (%)"))
+b_box.markdown(L("B1. Composition of revenue (%)", "B1. 세입 구성 (%)"))
 tax_c1, tax_c2 = b_box.columns(2)
 in_N = tax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_N", BENCH_f_N_pct), 5.0,
                            key=wkey("in_N"))
@@ -658,7 +658,7 @@ if not permanent:
 
 # C3 Spending mix of the change, in percentage points of output. Left at zero, the
 # change is split like the composition in item A2.
-c_box.markdown(L("C3. Spending mix of the change (%p)", "C3. 변화의 세출 구성 (%p)"), help=L(
+c_box.markdown(L("C3. Spending mix of the change (%p)", "C3. 변화분의 세출 배분 (%p)"), help=L(
     "How the change in item C1 splits across the three parts of G, in percentage points "
     "of output: e.g. a 1%p rise split 0.3, 0.5 and 0.2. If these don't add up to C1 they "
     "are rescaled proportionally; left at 0, the change is split like the composition in "
@@ -691,7 +691,7 @@ else:
 
 # C4 Tax mix of the change: which taxes finance item C1. Left at zero, the change is
 # financed like the rest of spending (item B1).
-c_box.markdown(L("C4. Tax mix of the change (%p)", "C4. 변화의 세수 구성 (%p)"), help=L(
+c_box.markdown(L("C4. Tax mix of the change (%p)", "C4. 변화분의 세입 구성 (%p)"), help=L(
     "Which taxes pay for the change in item C1 (or are cut, if C1 is negative), in "
     "percentage points of output: labor / capital / consumption / lump-sum, e.g. a 3%p rise "
     "paid 1, 0, 2 and 0. A tax may also be cut to swap it for another (e.g. 4, −1, 0, 0). "
@@ -1267,15 +1267,15 @@ def settings_comparison():
         rows.append((item, triple(a) + unit, triple(b) + unit, chg,
                      f"{triple(a)}{unit} → {triple(b)}{unit}"))
 
-    add(L("A1. Government Size: G/Y", "A1. 총정부지출, G/Y"), BENCH_s_G_pct, s_G_new_pct, "%", "%p")
-    add3(L("A2. Composition of expenditure: Iᴳ / Gᶜ / Gᵀ", "A2. G의 구성: Iᴳ / Gᶜ / Gᵀ"),
+    add(L("A1. Government Size: G/Y", "A1. 정부 규모: G/Y"), BENCH_s_G_pct, s_G_new_pct, "%", "%p")
+    add3(L("A2. Composition of expenditure: Iᴳ / Gᶜ / Gᵀ", "A2. 세출 구성: Iᴳ / Gᶜ / Gᵀ"),
          (BENCH_f_IG_pct, BENCH_f_GC_pct, BENCH_f_GT_pct), (f_IG_pct, f_GC_pct, f_GT_pct),
          "%", "%p")
     add(L("A3. Cash transfer to middle income", "A3. 중간소득 가계에 대한 현금이전"),
         BENCH_gtM_pct, gtM_pct, L("% of Gᵀ", "% (Gᵀ 대비)"), "%p")
     k, n, c, ls = (100 * x for x in tax_mix_v)
     add3(L("B1. Composition of revenue: labor / capital / consumption / lump-sum",
-           "B1. 세수 구성: 노동 / 자본 / 소비 / 정액"),
+           "B1. 세입 구성: 노동 / 자본 / 소비 / 정액"),
          (BENCH_f_N_pct, BENCH_f_K_pct, BENCH_f_C_pct, BENCH_f_L_pct), (n, k, c, ls), "%", "%p")
     add(L("B2. Middle-income labor-tax rate, h", "B2. 중간소득 가계의 노동소득세율, h"),
         BENCH_htm_pct, htm_pct, L("% of τⁿ", "% (τⁿ 대비)"), "%p")
