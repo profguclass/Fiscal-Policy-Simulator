@@ -573,14 +573,14 @@ st.sidebar.subheader(L("B. Public revenues", "B. 정부수입"), help=TAX_HELP)
 b_box = st.sidebar.container(border=True)  # section B in its own box
 b_box.markdown(L("B1. Composition of revenue (%)", "B1. 세입 구성 (%)"))
 tax_c1, tax_c2 = b_box.columns(2)
-in_N = tax_c1.number_input(L("Labor", "노동"), 0.0, 100.0, dflt("in_N", BENCH_f_N_pct), 5.0,
+in_N = tax_c1.number_input(L("Labor", "노동소득세"), 0.0, 100.0, dflt("in_N", BENCH_f_N_pct), 5.0,
                            key=wkey("in_N"))
-in_K = tax_c2.number_input(L("Capital", "자본"), 0.0, 100.0, dflt("in_K", BENCH_f_K_pct), 5.0,
+in_K = tax_c2.number_input(L("Capital", "자본소득세"), 0.0, 100.0, dflt("in_K", BENCH_f_K_pct), 5.0,
                            key=wkey("in_K"))
 tax_c3, tax_c4 = b_box.columns(2)
-in_C = tax_c3.number_input(L("Consumption", "소비"), 0.0, 100.0, dflt("in_C", BENCH_f_C_pct), 5.0,
+in_C = tax_c3.number_input(L("Consumption", "소비세"), 0.0, 100.0, dflt("in_C", BENCH_f_C_pct), 5.0,
                            key=wkey("in_C"))
-in_L = tax_c4.number_input(L("Lump-sum", "정액"), 0.0, 100.0, dflt("in_L", BENCH_f_L_pct), 5.0,
+in_L = tax_c4.number_input(L("Lump-sum", "정액세"), 0.0, 100.0, dflt("in_L", BENCH_f_L_pct), 5.0,
                            key=wkey("in_L"))
 tax_total = in_K + in_N + in_C + in_L
 if tax_total <= 0:
