@@ -658,7 +658,7 @@ if not permanent:
 
 # C3 Composition of the change, in percentage points of output. Left at zero, the
 # change is split like the composition in item A2.
-c_box.markdown(L("C3 Composition of the change (%p)", "C3 변화의 구성 (%p)"), help=L(
+c_box.markdown(L("C3 Composition of the change (%p)", "C3 변화의 세출 구성 (%p)"), help=L(
     "How the change in item C1 splits across the three parts of G, in percentage points "
     "of output: e.g. a 1%p rise split 0.3, 0.5 and 0.2. If these don't add up to C1 they "
     "are rescaled proportionally; left at 0, the change is split like the composition in "
