@@ -22,13 +22,13 @@ import appendix
 from fiscal_model import (
     calibrate,
     consumption_equivalent,
-    gini,
+    gini_of,
     household_outcomes,
-    period_utility,
     period_welfare_gains,
     run_experiment,
     simulate_transition,
     steady_state_for_policy,
+    type_utility,
     welfare_gains,
     SIGMA,
     WELFARE_LAST_YEAR,
@@ -222,12 +222,10 @@ def equilibrium_rows(ss, out=None, inequality=True):
                 f"저소득 가계 1인당 가처분소득 yᴸ ({MN})"), y["L"][0] * PP),
     ]
     q = L("Inequality", "불평등")
-    sh = ss.shares
     rows += [] if not inequality else [
-        (q, L("Gini coefficient of market income", "시장소득 지니계수"),
-         gini(sh, [m[i][0] for i in ("H", "M", "L")])),
+        (q, L("Gini coefficient of market income", "시장소득 지니계수"), gini_of(out, "market")[0]),
         (q, L("Gini coefficient of disposable income", "가처분소득 지니계수"),
-         gini(sh, [y[i][0] for i in ("H", "M", "L")])),
+         gini_of(out, "disposable")[0]),
         (q, L("Disposable income ratio yᴴ/yᴸ (per person)", "가처분소득 비율 yᴴ/yᴸ (1인당)"),
          y["H"][0] / y["L"][0]),
         (q, L("Disposable income ratio yᴹ/yᴸ (per person)", "가처분소득 비율 yᴹ/yᴸ (1인당)"),
@@ -239,6 +237,22 @@ def equilibrium_rows(ss, out=None, inequality=True):
          ss.wM / ss.wL),
     ]
     return rows
+
+
+def labor_market_rows(ss):
+    """S1's rows for the low-income labor market (items D5 and D6), shown only when
+    either is in use."""
+    lm = L("Low-income labor market", "저소득 노동시장")
+    TN = L("₩ trillion", "조 원")
+    mpl = ss.theta_N2 * ss.Y / (ss.lam_L * ss.NL)
+    return [
+        (lm, L("Low-income employment rate (%)", "저소득 가계 고용률 (%)"), ss.e_L * 100),
+        (lm, L("Low-income unemployment rate (%)", "저소득 가계 실업률 (%)"), (1.0 - ss.e_L) * 100),
+        (lm, L("Low-income wage markdown wᴸ/MPLᴸ (%)", "저소득 가계 임금 마크다운 wᴸ/MPLᴸ (%)"),
+         ss.wL / mpl * 100),
+        (lm, L(f"Employers' profit from setting wages π ({TN})",
+               f"고용주의 임금 결정 이윤 π ({TN})"), ss.pi if ss.pi > 1e-9 * ss.Y else 0.0),
+    ]
 
 
 def numbered(rows):
@@ -377,6 +391,43 @@ BENCH_kM_pct = bench.get("kM", DEFAULT_BENCH["kM"])  # % of K owned by middle in
 BENCH_htm_pct = bench["htm"]
 BENCH_htmL_pct = bench.get("htmL", DEFAULT_BENCH["htmL"])  # low-income labor-tax rate, % of τⁿ
 BENCH_gtM_pct = bench.get("gtM", DEFAULT_BENCH["gtM"])     # % of Gᵀ paid to middle income
+BENCH_mw_pct = bench.get("mw", 0.0)  # minimum wage, % of the default benchmark's wᴸ (0 = none, item D5's switch off)
+BENCH_n = bench.get("n_emp", np.inf)  # employers in the low-income market (inf = competitive)
+# Item D6's choices: employers setting the low-income wage, np.inf = competitive.
+N_EMP_CHOICES = (np.inf, 10.0, 5.0, 3.0, 2.0, 1.0)
+
+
+def n_emp_label(n):
+    if np.isinf(n):
+        return L("∞ (competitive)", "∞ (경쟁)")
+    return L("1 (monopsony)", "1 (수요독점)") if n == 1 else f"{n:.0f}"
+
+
+# Item D5: a switch (no minimum wage / introduced) and, when introduced, its level as a %
+# of the default benchmark's competitive low-income wage (a fixed level, WL_REF).
+MW_OPTIONS = ("None", "Introduced")
+MW_START = 110.0  # the level's starting value when the minimum wage is switched on
+
+
+def mw_option_label(x):
+    return L(x, {"None": "없음", "Introduced": "도입"}[x])
+
+
+MW_LEVEL_LABEL = L("Minimum wage (% of the default benchmark's competitive low-income wage)",
+                   "최저임금 (기본 기준 경제의 경쟁 저소득 가계 임금 대비 %)")
+MW_HELP = L("None: no minimum wage, as in the default model. Introduced: a floor on the "
+            "low-income hourly wage, set as a % of the competitive low-income wage in the "
+            "default benchmark (a fixed level, whatever benchmark is in use). Below the market "
+            "wage it has no effect. Above it, employers hire only up to where labor's marginal "
+            "product equals the floor, so some low-income households who want to work find no "
+            "job (unemployment). When employers set wages (item D6 in ⚙ Benchmark), a floor "
+            "between their wage and the competitive wage raises employment instead.",
+            "없음: 기본 모형처럼 최저임금이 없습니다. 도입: 저소득 가계 시간당 임금의 하한으로, 기본 기준 "
+            "경제의 경쟁 저소득 가계 임금 대비 %로 정합니다(어떤 기준 경제를 쓰든 고정된 수준). "
+            "시장임금보다 낮으면 효과가 없습니다. 시장임금보다 높으면 고용주는 노동의 한계생산물이 "
+            "최저임금과 같아지는 만큼만 고용하므로, 일하고 싶은 저소득 가계 일부가 일자리를 얻지 "
+            "못합니다(실업). 고용주가 임금을 정하면(⚙ 기준 경제의 항목 D6), 고용주의 임금과 경쟁 임금 "
+            "사이의 최저임금은 오히려 고용을 늘립니다.")
 
 
 def reset_to_benchmark():
@@ -442,6 +493,30 @@ def benchmark_dialog():
                          0.0, 90.0, float(bench.get("kM", DEFAULT_BENCH["kM"])), 5.0, key=k("kM"))
         theta_G_b = st.slider(L("D4. Public-capital productivity, θ_G", "D4. 공공자본 생산성, θ_G"),
                               0.00, 0.20, bench["theta_G"], 0.01, key=k("theta_G"))
+        mw_on_b = st.radio(L("D5. Minimum wage", "D5. 최저임금"), MW_OPTIONS,
+                           index=1 if bench.get("mw", 0.0) > 0 else 0,
+                           format_func=mw_option_label, horizontal=True, key=k("mw_on"),
+                           help=MW_HELP)
+        mw_b = 0.0
+        if mw_on_b == "Introduced":
+            mw_b = st.slider(MW_LEVEL_LABEL, 50.0, 150.0, float(bench.get("mw", 0.0) or MW_START),
+                             5.0, key=k("mw"))
+        n_b = st.selectbox(
+            L("D6. Employers in the low-income labor market, n",
+              "D6. 저소득 노동시장의 고용주 수, n"),
+            N_EMP_CHOICES, index=N_EMP_CHOICES.index(bench.get("n_emp", np.inf)),
+            format_func=n_emp_label, key=k("n_emp"),
+            help=L("How many employers compete for low-income workers (Cournot). With ∞ the "
+                   "market is competitive and the wage equals labor's marginal product, as in "
+                   "the default model. With fewer employers each one sees that hiring more "
+                   "raises the wage it must pay, so the wage is set below the marginal product "
+                   "(a markdown) and the employers keep the difference as profit, which goes "
+                   "to the owners of capital. Applies to both (A) and (B).",
+                   "저소득 근로자를 두고 경쟁하는 고용주의 수입니다(쿠르노 경쟁). ∞이면 시장이 "
+                   "경쟁적이어서 기본 모형처럼 임금이 노동의 한계생산물과 같습니다. 고용주가 적으면 "
+                   "각 고용주는 더 고용하면 지급할 임금이 오른다는 것을 알기 때문에 임금을 "
+                   "한계생산물보다 낮게 정하고(마크다운), 그 차이를 이윤으로 가지며 이 이윤은 자본 "
+                   "소유자에게 돌아갑니다. (A)와 (B) 모두에 적용됩니다."))
     tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
     b1, b2 = st.columns(2)
     if b1.button(L("Apply", "적용"), type="primary", use_container_width=True):
@@ -460,7 +535,7 @@ def benchmark_dialog():
             f_L=100 * f_L / tax_sum,
             theta_G=theta_G_b, s_G=s_G_b, f_IG=100 * f_IG / comp_sum,
             f_GC=100 * f_GC / comp_sum, f_GT=100 * f_GT / comp_sum, phi=phi_b, lam_M=lam_M_b,
-            lam_L=lam_L_b, htm=htm_b, kM=kM_b, htmL=htmL_b, gtM=gtM_b)
+            lam_L=lam_L_b, htm=htm_b, kM=kM_b, htmL=htmL_b, gtM=gtM_b, mw=mw_b, n_emp=n_b)
         reset_to_benchmark()
     if b2.button(L("Restore the default benchmark", "기본 기준 경제로 복원"), use_container_width=True):
         st.session_state.pop("bench", None)
@@ -731,7 +806,7 @@ elif abs(dtax_total) > 1e-12:
     dtax_mix_v = (in_dK / dtax_total, in_dN / dtax_total, in_dC / dtax_total,
                   in_dL / dtax_total)
 
-# Exogenous parameters (items D1-D4): features of the economy rather than policy choices,
+# Exogenous parameters (items D1-D5): features of the economy rather than policy choices,
 # grouped in their own box. -------------------------------------------------
 st.sidebar.subheader(L("D. Exogenous parameters", "D. 외생 모수"))
 exo_box = st.sidebar.container(border=True)
@@ -815,6 +890,21 @@ theta_G = exo_box.slider(
     key=wkey("theta_G"),
 )
 
+# D5. Minimum wage --------------------------------------------------------------
+mw_on = exo_box.radio(
+    L("**D5. Minimum wage**", "**D5. 최저임금**"), MW_OPTIONS,
+    index=MW_OPTIONS.index(dflt("mw_on", "Introduced" if BENCH_mw_pct > 0 else "None")),
+    format_func=mw_option_label, horizontal=True, key=wkey("mw_on"), help=MW_HELP)
+mw_pct = 0.0  # 0 = no minimum wage
+if mw_on == "Introduced":
+    mw_pct = exo_box.slider(MW_LEVEL_LABEL, 50.0, 150.0,
+                            float(dflt("mw_pct", BENCH_mw_pct or MW_START)), 5.0,
+                            key=wkey("mw_pct"))
+if np.isfinite(BENCH_n):
+    exo_box.caption(L(f"D6. Employers in the low-income labor market: n = {n_emp_label(BENCH_n)} "
+                      "(set in ⚙ Benchmark)",
+                      f"D6. 저소득 노동시장의 고용주 수: n = {n_emp_label(BENCH_n)} (⚙ 기준 경제에서 설정)"))
+
 # The results use the settings last applied with the Run button, not the live
 # widget values, so students can change several controls before re-solving.
 current = dict(tax_mix_v=tax_mix_v, theta_G=theta_G,
@@ -822,7 +912,7 @@ current = dict(tax_mix_v=tax_mix_v, theta_G=theta_G,
                duration_years=duration_years, f_IG_pct=f_IG_pct, f_GC_pct=f_GC_pct,
                f_GT_pct=f_GT_pct, dX_pct=dX_pct, phi=phi, lam_M=lam_M, lam_L=lam_L,
                htm_pct=htm_pct, kM_pct=kM_pct, htmL_pct=htmL_pct, gtM_pct=gtM_pct,
-               dtax_mix_v=dtax_mix_v)
+               dtax_mix_v=dtax_mix_v, mw_pct=mw_pct)
 if run_clicked or "applied" not in st.session_state:
     st.session_state["applied"] = current
 applied = st.session_state["applied"]
@@ -831,7 +921,8 @@ if applied != current:
                        "설정이 바뀌었습니다. 결과를 갱신하려면 **▶ 실행**을 누르세요."))
 (tax_mix_v, theta_G, s_G_new_pct, dG_pct, permanent, duration_years,
  f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam_M, lam_L, htm_pct, kM_pct, htmL_pct, gtM_pct,
- dtax_mix_v) = (applied.get(k) for k in current)
+ dtax_mix_v, mw_pct) = (applied.get(k) for k in current)
+mw_pct = mw_pct or 0.0  # settings applied before item D5 existed
 
 # --------------------------------------------------------------------------
 # Solve the model
@@ -849,6 +940,7 @@ lam_M_v, lam_L_v = lam_M, lam_L
 htm_v = htm_pct / 100.0
 kM_v = kM_pct / 100.0
 htmL_v, gtM_v = htmL_pct / 100.0, gtM_pct / 100.0
+mw_v, BENCH_mw = mw_pct / 100.0, BENCH_mw_pct / 100.0
 BENCH_htm = BENCH_htm_pct / 100.0
 BENCH_kM = BENCH_kM_pct / 100.0
 BENCH_htmL, BENCH_gtM = BENCH_htmL_pct / 100.0, BENCH_gtM_pct / 100.0
@@ -943,14 +1035,29 @@ A_bench = A_bar * KG_ref ** -BENCH_theta_G
 A_v = A_bar * KG_ref ** -theta_G_v
 
 
-def ss_policy(A, theta_G, s_G, f, tax_mix, phi, lam_M, lam_L, htm, kM, htmL, gtM):
+def ss_policy(A, theta_G, s_G, f, tax_mix, phi, lam_M, lam_L, htm, kM, htmL, gtM, mw=0.0,
+              n_emp=np.inf):
     """Steady state at G/Y = s_G with composition f = (f_IG, f_GC, f_GT), using the
-    benchmark's calibrated preferences and technology."""
+    benchmark's calibrated preferences and technology. mw is the minimum wage as a share
+    of WL_REF (item D5; 0 = none), n_emp the employers in the low-income market (item D6)."""
     return steady_state_for_policy(theta_N_v, theta_N2_bench, delta_v, r_v, A, theta_G, s_G,
                                    f[0], f[2], theta_L_bench, tax_mix, alpha_H_bench,
                                    f_GC=f[1], phi=phi, lam_M=lam_M, lam_L=lam_L,
                                    htm_share=htm, sigma=SIGMA, kshare_M=kM,
-                                   htm_share_L=htmL, gt_share_M=gtM)
+                                   htm_share_L=htmL, gt_share_M=gtM, n_emp=n_emp,
+                                   wbar=mw * WL_REF)
+
+
+# Item D5's reference: the low-income wage in the default benchmark (competitive, no
+# minimum wage), a fixed level whatever benchmark is in use.
+WL_REF = 0.0
+WL_REF = ss_policy(A_bar * KG_ref ** -P["theta_G"], P["theta_G"], P["s_G"] / 100.0,
+                   (P["f_IG"] / 100.0, P["f_GC"] / 100.0, P["f_GT"] / 100.0),
+                   (P["f_K"] / 100.0, P["f_N"] / 100.0, P["f_C"] / 100.0, P["f_L"] / 100.0),
+                   P["phi"], P["lam_M"], P["lam_L"], P["htm"] / 100.0, P["kM"] / 100.0,
+                   P["htmL"] / 100.0, P["gtM"] / 100.0).wL
+# Items D5 and D6 switch on the wage-setting model; the default runs the original one.
+LM_ACTIVE = bool(mw_v > 0 or BENCH_mw > 0 or np.isfinite(BENCH_n))
 
 
 error = None
@@ -1138,6 +1245,34 @@ FAILURE_ECONOMICS = [
        "이 단순화된 풀이 방법은 진동 없이 수렴하는 경로만 다룹니다."),
      L("Lower G/Y (item A1 + C1) or the capital and labor taxes' shares (item B).",
        "G/Y(항목 A1 + C1) 또는 자본소득세와 노동소득세의 비중(항목 B)을 낮추세요.")),
+    ("non-wage income must be positive",
+     L("When employers set the low-income wage (item D6), how far they push it below "
+       "labor's marginal product depends on how strongly low-income hours respond to the "
+       "wage, and that response comes from non-wage income: the cash transfer less the "
+       "lump-sum tax, plus the value of in-kind transfer. Here the lump-sum tax takes more "
+       "than all of that, so low-income households would keep working however low the wage "
+       "went, and employers could push the wage toward zero: no equilibrium wage exists.",
+       "고용주가 저소득 가계의 임금을 정하면(항목 D6), 임금을 노동의 한계생산물보다 얼마나 낮출지는 "
+       "저소득 가계의 노동시간이 임금에 얼마나 반응하는지에 달려 있고, 그 반응은 비근로소득, 즉 "
+       "현금이전에서 정액세를 뺀 것과 현물이전의 가치에서 나옵니다. 여기서는 정액세가 그 전부보다 "
+       "많이 가져가므로 저소득 가계는 임금이 아무리 낮아져도 계속 일하고, 고용주는 임금을 0 쪽으로 "
+       "낮출 수 있습니다. 따라서 균형 임금이 존재하지 않습니다."),
+     L("Lower the lump-sum tax's share (item B), raise the cash-transfer share (items A2 and "
+       "C3), or set n = ∞ in ⚙ Benchmark (item D6).",
+       "정액세의 비중(항목 B)을 낮추거나, 현금이전의 비중(항목 A2와 C3)을 높이거나, ⚙ 기준 경제에서 "
+       "n = ∞로 두세요(항목 D6).")),
+    ("cash transfer does not cover the lump-sum tax",
+     L("A minimum wage (item D5) above the competitive wage leaves some low-income "
+       "households without a job. They live on their part of the cash transfer less the "
+       "lump-sum tax. Here the lump-sum tax is larger, so they would have nothing, or less "
+       "than nothing, to consume.",
+       "경쟁 임금보다 높은 최저임금(항목 D5)은 저소득 가계 일부를 실업 상태로 만듭니다. 이들은 "
+       "현금이전 중 자기 몫에서 정액세를 뺀 것으로 생활합니다. 여기서는 정액세가 더 커서 이들에게 "
+       "소비할 것이 남지 않거나 음수가 됩니다."),
+     L("Lower the lump-sum tax's share (item B) or the minimum wage (item D5), or raise the "
+       "cash-transfer share (items A2 and C3).",
+       "정액세의 비중(항목 B)이나 최저임금(항목 D5)을 낮추거나, 현금이전의 비중(항목 A2와 C3)을 "
+       "높이세요.")),
 ]
 
 
@@ -1165,11 +1300,12 @@ def section2_experiment(**kw):
         theta_L=theta_L_bench, alpha_H=alpha_H_bench, financing=tax_mix_v, T_sim=200,
         f_GC=f_GC_v, phi=phi_v, lam_M=lam_M_v, lam_L=lam_L_v, f_new=f_up_v,
         htm_share=htm_v, sigma=SIGMA, kshare_M=kM_v, htm_share_L=htmL_v, gt_share_M=gtM_v,
-        financing_change=dtax_mix_v, **kw)
+        financing_change=dtax_mix_v, n_emp=BENCH_n, wbar=mw_v * WL_REF, **kw)
 
 
 CURRENT = dict(A=A_v, theta_G=theta_G_v, tax_mix=tax_mix_v, phi=phi_v, lam_M=lam_M_v,
-               lam_L=lam_L_v, htm=htm_v, kM=kM_v, htmL=htmL_v, gtM=gtM_v)  # the current settings, for ss_policy
+               lam_L=lam_L_v, htm=htm_v, kM=kM_v, htmL=htmL_v, gtM=gtM_v, mw=mw_v,
+               n_emp=BENCH_n)  # the current settings, for ss_policy
 try:
     # The current economy's composition after item C's change (A1 + C1, split by C3).
     f_up_v = changed_composition(s_G_new_v, f_IG_v, f_GC_v, f_GT_v)
@@ -1212,6 +1348,26 @@ if path_error:
             "필요한 이행경로 그래프와 충격 승수만 생략됩니다.")
     )
 
+REGIME_NOTE = L(
+    "Note: in year(s) {years} of {where}, the low-income labor market leaves the regime of "
+    "the steady state the path is computed around (for example, the minimum wage stops or "
+    "starts binding as capital adjusts). The path is approximate in those years.",
+    "참고: {where}의 {years}년 차에는 저소득 노동시장이 경로 계산의 기준이 되는 정상상태의 "
+    "체제를 벗어납니다(예: 자본이 조정되면서 최저임금이 구속력을 잃거나 갖게 됨). 그 해들의 경로는 "
+    "근사치입니다.")
+
+
+def regime_note(pth, where):
+    """A note when a path leaves its steady state's labor-market regime (items D5/D6)."""
+    breaks = getattr(pth, "regime_breaks", ()) if pth is not None else ()
+    if breaks:
+        years = (f"{breaks[0]}–{breaks[-1]}" if breaks[-1] - breaks[0] == len(breaks) - 1
+                 else ", ".join(str(t) for t in breaks[:8]) + ("…" if len(breaks) > 8 else ""))
+        st.info(REGIME_NOTE.format(years=years, where=where))
+
+
+regime_note(path, L("Section S3's path", "S3의 경로"))
+
 # --------------------------------------------------------------------------
 # Fixed benchmark steady state (the BENCH_* scenario defined at the top of the
 # sidebar): a genuinely fixed reference point, independent of every sidebar
@@ -1227,7 +1383,7 @@ cumulative_path = None
 try:
     ss_benchmark = ss_policy(A_bench, BENCH_theta_G, BENCH_s_G, (BENCH_f_IG, BENCH_f_GC, BENCH_f_GT),
                              BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L, BENCH_htm,
-                             BENCH_kM, BENCH_htmL, BENCH_gtM)
+                             BENCH_kM, BENCH_htmL, BENCH_gtM, mw=BENCH_mw, n_emp=BENCH_n)
     # The same (benchmark) calibration is used for "current settings" -- see theta_L_bench.
     # The current economy: the sidebar's settings with G/Y = A1 + C1.
     ss_current = ss_policy(s_G=s_G_up_v, f=f_up_v,
@@ -1307,6 +1463,20 @@ def settings_comparison():
     add(L("D2b. Low-income share, λᴸ", "D2b. 저소득 가계의 비중, λᴸ"), BENCH_lam_L, lam_L)
     add(L("D3. Middle-income share of capital", "D3. 중간소득 가계의 자본 지분"), BENCH_kM_pct, kM_pct, "%", "%p")
     add(L("D4. Public-capital productivity, θ_G", "D4. 공공자본 생산성, θ_G"), BENCH_theta_G, theta_G)
+    if LM_ACTIVE:
+        def mw_text(v):
+            return num(v) + L("% of default wᴸ", "% (기본 wᴸ 대비)") if v > 0 else L("None", "없음")
+        if abs(mw_pct - BENCH_mw_pct) < 1e-9:
+            mw_chg = ""
+        elif BENCH_mw_pct > 0 and mw_pct > 0:
+            mw_chg = diff(BENCH_mw_pct, mw_pct, "%p")
+        else:
+            mw_chg = L("introduced", "도입") if mw_pct > 0 else L("removed", "폐지")
+        rows.append((L("D5. Minimum wage", "D5. 최저임금"), mw_text(BENCH_mw_pct), mw_text(mw_pct),
+                     mw_chg, f"{mw_text(BENCH_mw_pct)} → {mw_text(mw_pct)}"))
+        rows.append((L("D6. Employers in the low-income labor market, n",
+                       "D6. 저소득 노동시장의 고용주 수, n"),
+                     n_emp_label(BENCH_n), n_emp_label(BENCH_n), "", ""))
 
     changes = [f"{r[0].split('. ')[0]} {r[4]}" for r in rows if r[3]]
     s3_changes = [x for x in changes if not x.startswith("C ")]
@@ -1464,6 +1634,9 @@ else:
             var = L(f"Welfare index, {label}: {part} (A = 100)", f"후생지수, {label}: {part} (A = 100)")
             bench_rows.append((L("Welfare", "후생"), var, 100.0))
             current_rows.append((L("Welfare", "후생"), var, 100.0 + gains[k]))
+    if LM_ACTIVE:  # items D5/D6 in use: rows after Welfare keep rows 1-63 unchanged
+        bench_rows += labor_market_rows(ss_benchmark)
+        current_rows += labor_market_rows(ss_B)
     CAT, VAR = L("Category", "구분"), L("Variable", "변수")
     bench_table = pd.DataFrame({
         CAT: [cat for cat, _, _ in bench_rows],
@@ -1578,6 +1751,7 @@ else:
                   if path_error and str(exc) == path_error else explain_failure(str(exc))))
 
 if not benchmark_error and cumulative_path is not None:
+    regime_note(cumulative_path, L("Section S2's path", "S2의 경로"))
     cp = cumulative_path
     ss_end = ss_current if permanent else ss_reverted  # the equilibrium the path settles at
     # Exact levels along the path (taxes, R, incomes, inequality, welfare).
@@ -1810,16 +1984,13 @@ if not benchmark_error and cumulative_path is not None:
           "정확한 방정식에서 구합니다."),
         3)
 
-    def gini_path(incomes, out):
-        return gini(out["shares"], [incomes[i] for i in ("H", "M", "L")])
-
     y_inc = {i: perf["income_" + i] for i in ("H", "M", "L")}
     yb_inc = {i: perf_bench["income_" + i] for i in ("H", "M", "L")}
     s1b_tabs[L("Inequality", "불평등")] = (
-        [(L("Gini coefficient of market income", "시장소득 지니계수"), gini_path(m, perf),
-          "#f59e0b", gini_path(mb, perf_bench)[0]),
-         (L("Gini coefficient of disposable income", "가처분소득 지니계수"), gini_path(y_inc, perf),
-          "#dc2626", gini_path(yb_inc, perf_bench)[0]),
+        [(L("Gini coefficient of market income", "시장소득 지니계수"), gini_of(perf, "market"),
+          "#f59e0b", gini_of(perf_bench, "market")[0]),
+         (L("Gini coefficient of disposable income", "가처분소득 지니계수"), gini_of(perf, "disposable"),
+          "#dc2626", gini_of(perf_bench, "disposable")[0]),
          (L("Disposable income ratio yᴴ/yᴸ (per person)", "가처분소득 비율 yᴴ/yᴸ (1인당)"),
           y_inc["H"] / y_inc["L"], "#0d9488", yb_inc["H"][0] / yb_inc["L"][0]),
          (L("Disposable income ratio yᴹ/yᴸ (per person)", "가처분소득 비율 yᴹ/yᴸ (1인당)"),
@@ -1861,8 +2032,8 @@ if not benchmark_error and cumulative_path is not None:
     disc = beta_w ** np.arange(WELFARE_LAST_YEAR)
     acc = consumption_equivalent(
         perf_bench,
-        {i: np.cumsum(disc * period_utility(perf["C" + i], perf["N" + i], perf["GC"], theta_L_bench,
-                                            phi_v)[:WELFARE_LAST_YEAR]) / np.cumsum(disc)
+        {i: np.cumsum(disc * type_utility(perf, i, theta_L_bench, phi_v)[:WELFARE_LAST_YEAR])
+            / np.cumsum(disc)
          for i in ("H", "M", "L")},
         perf["shares"], theta_L_bench, phi_v)
     s1b_tabs[L("Welfare", "후생")] = (
@@ -1944,7 +2115,7 @@ if dG_pct == 0:
 
 
 def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, lam_L, htm, kM,
-                        htmL, gtM):
+                        htmL, gtM, mw=0.0, n_emp=np.inf):
     """S3's ΔG/Y experiment in one economy: G/Y from s_G changed by item C1. Returns
     (ss_old, ss_new, path); path is None when the saddle path cannot be solved."""
     f_new = changed_composition(s_G, f_IG, f_GC, f_GT)
@@ -1956,11 +2127,12 @@ def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, 
                            financing=tax_mix, permanent=permanent, duration_years=duration_years,
                            T_sim=200, f_GC=f_GC, phi=phi, lam_M=lam_M, lam_L=lam_L, f_new=f_new,
                            htm_share=htm, sigma=SIGMA, kshare_M=kM, htm_share_L=htmL,
-                           gt_share_M=gtM, financing_change=dtax_mix_v)
+                           gt_share_M=gtM, financing_change=dtax_mix_v, n_emp=n_emp,
+                           wbar=mw * WL_REF)
         return e.ss_old, e.ss_new, e.path
     except RuntimeError:  # the saddle path only: the steady states are still fine
         kw = dict(A=A, theta_G=theta_G, tax_mix=tax_mix, phi=phi, lam_M=lam_M, lam_L=lam_L, htm=htm,
-                  kM=kM, htmL=htmL, gtM=gtM)
+                  kM=kM, htmL=htmL, gtM=gtM, mw=mw, n_emp=n_emp)
         return (ss_policy(s_G=s_G, f=(f_IG, f_GC, f_GT), **kw),
                 ss_policy(s_G=s_G + dG_pct / 100.0, f=f_new,
                           **dict(kw, tax_mix=changed_tax_mix(s_G, tax_mix))), None)
@@ -2005,7 +2177,8 @@ def multipliers(ss0, ss1, pth):
 try:
     exp_A = spending_experiment(A_bench, BENCH_theta_G, BENCH_s_G, BENCH_f_IG, BENCH_f_GC,
                                 BENCH_f_GT, BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L,
-                                BENCH_htm, BENCH_kM, BENCH_htmL, BENCH_gtM)
+                                BENCH_htm, BENCH_kM, BENCH_htmL, BENCH_gtM, mw=BENCH_mw,
+                                n_emp=BENCH_n)
 except Exception as exc:  # noqa: BLE001 -- the benchmark's own steady state is infeasible
     exp_A = None
     st.error(L("Could not compute the benchmark's multipliers: ", "기준 경제의 승수를 계산할 수 없습니다: ")
@@ -2150,6 +2323,11 @@ METHOD_KO = """
   보유하여 순배당을 받음, 스스로 저축하지 않음, 자본소득세와 h·τⁿ의 노동소득세, 현금이전 중 항목 A3의 몫),
   저소득 가계(λᴸ; 자본 없음, 저축 없음, hᴸ·τⁿ의 노동소득세, 현금이전 Gᵀ의 나머지)입니다. 모두 소비세와 정액세를
   내고 Gᶜ의 혜택을 받습니다. 이행경로는 정상상태 주위에서 *수치적으로* 선형화합니다.
+- **저소득 노동시장(항목 D5와 D6)**: 기본값은 경쟁 시장입니다(wᴸ = 노동의 한계생산물). 고용주가 n < ∞명이면
+  (항목 D6, ⚙ 기준 경제에서 설정) 임금이 한계생산물보다 낮게 정해지고(마크다운), 고용주의 이윤 π는 자본소득으로
+  자본 소유자에게 돌아가며 τᵏ로 과세됩니다. 최저임금(항목 D5)이 고용주의 임금과 경쟁 임금 사이이면 저소득
+  가계의 노동시간이 늘고, 경쟁 임금보다 높으면 일자리가 무작위로 배분되어 일자리를 얻지 못한 가계는
+  현금이전으로 생활합니다. 이때 S1은 후생 뒤에 네 행을 추가합니다. 자세한 내용은 부록 A.11에 있습니다.
 - **단위**: 수준은 조 원, 1인당 금액과 임금은 인구 5,170만 명 기준 1인당 백만 원입니다.
 - **S1(기존 균형과 새 균형의 비교)**은 기준 시나리오(기본값은 앱의 기준 경제이며 "⚙ 기준 경제"로
   바꿀 수 있음)와 제어판의 *현재* 설정(G/Y = A1 + C1, 항목 C2가 변화를 일시적으로 만들면 장기에는
@@ -2159,7 +2337,7 @@ METHOD_KO = """
   체제가 영구적으로 도입된다고 가정합니다.
 - **소득, 불평등, 후생**은 S1에서 두 정상상태에 대해, S2의 가계소득, 불평등, 후생 탭에서 해마다
   나타납니다. 가계 유형별 노동소득, 자본소득, 시장소득, 가처분소득; 소득 비율, 소비 비율, 임금 비율과
-  시장소득과 가처분소득의 세 집단 지니계수; 그리고 새 균형과 기존 균형에서 새 균형으로의 이동에 걸쳐
+  시장소득과 가처분소득의 세 집단 지니계수(최저임금으로 실업이 생기면 실업자를 별도의 집단으로 둔 네 집단); 그리고 새 균형과 기존 균형에서 새 균형으로의 이동에 걸쳐
   누적된 값으로 나눈 후생지수(기준 경제 = 100, S2에서는 매년 값과 연도별 누적 값)입니다. 경로를 따라
   이 값들은 경로의 자본과 고소득 가계의 소비에서 각 연도의 정태 방정식을 정확히 풀어 구합니다. 후생은
   두 시나리오 모두 현재의 φ를 사용하고 β = 1/(1+r)로 할인합니다. 누적 값은 0년 차부터 100년 차까지를
@@ -2222,6 +2400,13 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   income (λᴸ; no capital, no saving, labor tax at hᴸ·τⁿ, the rest of the cash transfer Gᵀ). Everyone pays the
   consumption tax and the lump-sum tax and benefits from Gᶜ. Transition paths are
   linearized *numerically* around the steady state.
+- **Low-income labor market (items D5 and D6)**: competitive by default (wᴸ = labor's
+  marginal product). With n < ∞ employers (item D6, set in ⚙ Benchmark) the wage is set
+  below the marginal product (a markdown), and the employers' profit π goes to the owners
+  of capital as capital income, taxed at τᵏ. A minimum wage (item D5) between the
+  employers' wage and the competitive wage raises low-income hours; above the competitive
+  wage, jobs go at random to those who want them, and households without one live on the
+  cash transfer. S1 then adds four rows after Welfare. Appendix A.11 has the details.
 - **Units**: levels in ₩ trillion; per-person amounts and wages in ₩ million per
   person, for a population of 51.7 million.
 - **S1 (Comparison between Old and New Equilibrium)** compares a benchmark scenario (by
@@ -2234,7 +2419,8 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
 - **Incomes, inequality and welfare** appear in S1 for the two steady states and in
   S2's Household's Income, Inequality and Welfare tabs year by year: labor, capital,
   market and disposable income by household type; income, consumption and wage ratios
-  and three-group Ginis of market and disposable income; and welfare indexes
+  and three-group Ginis of market and disposable income (four groups, the unemployed
+  being their own, when a minimum wage causes unemployment); and welfare indexes
   (benchmark = 100) split into the new equilibrium and the value accumulated over the
   move from the old to the new equilibrium (in S2, each year and accumulated year by
   year). Along the path these come from solving each year's static equations exactly

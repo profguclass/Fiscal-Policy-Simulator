@@ -814,6 +814,8 @@ def render(ko=False):
 | $\lambda^M, \lambda^L$ | 0.5, 0.3 | D2a, D2b | Set by you | Population shares; $\lambda^H = 0.2$ (top 20%, middle 50%, bottom 30%) |
 | $k$ | 30% | D3 | Set by you | Middle-income share of private capital; the top 20% hold about 70% |
 | $\theta_G$ | 0.10 | D4 | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
+| $w_{\min}$ | None | D5 | Set by you | Minimum wage: none, or introduced at a % of the default benchmark's competitive low-income wage (A.11) |
+| $n$ | $\infty$ | D6 | Set by you | Employers in the low-income labor market; $\infty$ = competitive (A.11) |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | Fixed | Labor's share of output (Korea's adjusted labor share) |
 | $\theta_K$ | 0.42 | — | Fixed | Private capital's share of output, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | Fixed | Elasticity of substitution between high- and middle-income labor (Katz–Murphy) |
@@ -838,6 +840,8 @@ def render(ko=False):
 | $\lambda^M, \lambda^L$ | 0.5, 0.3 | D2a, D2b | 사용자 설정 | 인구 비중; $\lambda^H = 0.2$(상위 20%, 중간 50%, 하위 30%) |
 | $k$ | 30% | D3 | 사용자 설정 | 민간자본 중 중간소득 가계의 지분; 상위 20%가 약 70% 보유 |
 | $\theta_G$ | 0.10 | D4 | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
+| $w_{\min}$ | 없음 | D5 | 사용자 설정 | 최저임금: 없음, 또는 기본 기준 경제의 경쟁 저소득 가계 임금 대비 %로 도입(A.11) |
+| $n$ | $\infty$ | D6 | 사용자 설정 | 저소득 노동시장의 고용주 수; $\infty$ = 경쟁(A.11) |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | 고정 | 산출량 중 노동의 몫(한국의 조정 노동소득분배율) |
 | $\theta_K$ | 0.42 | — | 고정 | 산출량 중 민간자본의 몫, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | 고정 | 고소득과 중간소득 노동 사이의 대체탄력성(Katz–Murphy) |
@@ -1016,3 +1020,81 @@ def render(ko=False):
                  r"\qquad \text{" + T("welfare index", "후생지수") + r"} = 100\,(1+\mu^i)")
         st.latex(r"\text{" + T("multiplier", "승수") + r"} = \frac{X_{\text{" + T("new", "새") + r"}} - X_{\text{"
                  + T("old", "옛") + r"}}}{G_{\text{" + T("new", "새") + r"}} - G_{\text{" + T("old", "옛") + r"}}}")
+
+    st.subheader(T("A.11 Minimum wage and employers' wage-setting (items D5, D6)",
+                   "A.11 최저임금과 고용주의 임금 결정 (항목 D5, D6)"))
+    st.markdown(T(
+        """
+    By default the low-income labor market is competitive: the wage equals labor's marginal
+    product, $w^L = \\theta_2 Y/N_2$, and everyone who wants to work at that wage works. Two
+    optional items change this. Both are off in the default benchmark, so every result in
+    A.1–A.10 is unchanged unless you use them.
+
+    **D6. Employers in the low-income labor market, $n$** (⚙ Benchmark only; $\\infty$ =
+    competitive). $n$ identical employers compete for low-income workers (Cournot). Each sees
+    that hiring more raises the wage it must pay, so the wage is set below the marginal
+    product. Low-income hours respond to the wage with elasticity
+    $\\varepsilon = Z/(w' - Z)$, where $w'$ is the after-tax wage and
+    $Z = \\theta_L\\big(m + (1+\\tau^C)\\phi G^C\\big)$ grows with non-wage income
+    $m = (1-g)G^T/\\lambda^L - T$ (cash transfer less lump-sum tax). So larger cash transfers to low-income households make their labor
+    supply more elastic and weaken the employers' power. The employers' profit
+    $\\pi = \\theta_2 Y - w^L N_2$ is capital income: it is taxed at $\\tau^K$ and owned
+    like capital (high income $1-k$, middle income $k$). $n = 1$ is pure monopsony.
+
+    **D5. Minimum wage** (None or Introduced; when introduced, its level is a % of the
+    competitive low-income wage in the default benchmark, a fixed level). It
+    gives three regimes. If the floor is at or below the employers' wage, nothing changes.
+    If it lies between the employers' wage and the competitive wage, employers hire every
+    hour offered at the floor, so a higher floor **raises** low-income hours and output
+    (only with $n < \\infty$). If it is above the competitive wage $w_c$, employers hire only
+    $N_2 = \\theta_2 Y/w_{\\min}$; jobs go at random to the households who want them, a share
+    $e$ is employed and works its desired hours, the rest are unemployed and live on the
+    cash transfer. Then a higher floor **lowers** hours and output. Employment, and with it
+    output, peaks when the floor equals the competitive wage.
+
+    **What changes in the results.** S1 adds rows after Welfare (so rows 1–63 keep their
+    numbers): the low-income employment and unemployment rates, the wage markdown
+    $w^L/MPL^L$ and the employers' profit. With unemployment, the Gini coefficients use four
+    groups (the unemployed are their own group), and low-income welfare averages the
+    employed and the unemployed. The transition path is computed around the steady state
+    in its regime; if the market would switch regime in some year (for example, the floor
+    stops binding as capital adjusts), the app says so, and the path is approximate there.
+    """,
+        """
+    기본 설정에서 저소득 노동시장은 경쟁적입니다. 임금은 노동의 한계생산물 $w^L = \\theta_2 Y/N_2$와
+    같고, 그 임금에 일하려는 사람은 모두 일합니다. 선택 항목 두 개가 이를 바꿉니다. 둘 다 기본 기준
+    경제에서는 꺼져 있으므로, 사용하지 않으면 A.1~A.10의 모든 결과는 그대로입니다.
+
+    **D6. 저소득 노동시장의 고용주 수, $n$**(⚙ 기준 경제에서만 설정, $\\infty$ = 경쟁). 같은 고용주
+    $n$명이 저소득 근로자를 두고 경쟁합니다(쿠르노). 각 고용주는 더 고용하면 지급할 임금이 오른다는
+    것을 알기 때문에 임금을 한계생산물보다 낮게 정합니다. 저소득 가계의 노동시간은 임금에 탄력성
+    $\\varepsilon = Z/(w' - Z)$로 반응합니다. 여기서 $w'$는 세후 임금이고,
+    $Z = \\theta_L\\big(m + (1+\\tau^C)\\phi G^C\\big)$는 비근로소득 $m = (1-g)G^T/\\lambda^L - T$(현금이전에서 정액세를 뺀 것)와 함께
+    커집니다. 따라서 저소득 가계에 대한 현금이전이 클수록 노동공급이 탄력적이 되어 고용주의 힘이
+    약해집니다. 고용주의 이윤 $\\pi = \\theta_2 Y - w^L N_2$는 자본소득입니다. $\\tau^K$로 과세되며
+    자본처럼 소유됩니다(고소득 $1-k$, 중간소득 $k$). $n = 1$은 순수한 수요독점입니다.
+
+    **D5. 최저임금**(없음 또는 도입, 도입하면 그 수준은 기본 기준 경제의 경쟁 저소득 가계 임금 대비
+    %로 정한 고정된 수준). 세 가지 체제가 있습니다.
+    최저임금이 고용주의 임금 이하이면 아무것도 바뀌지 않습니다. 고용주의 임금과 경쟁 임금 사이이면
+    고용주는 최저임금에서 제공되는 노동을 모두 고용하므로, 최저임금이 오르면 저소득 노동시간과
+    산출량이 **늘어납니다**($n < \\infty$일 때만). 경쟁 임금 $w_c$보다 높으면 고용주는
+    $N_2 = \\theta_2 Y/w_{\\min}$만 고용합니다. 일자리는 일하려는 가계에게 무작위로 돌아가며, 비중 $e$가
+    고용되어 원하는 만큼 일하고 나머지는 실업 상태로 현금이전으로 생활합니다. 이때는 최저임금이
+    오르면 노동시간과 산출량이 **줄어듭니다**. 고용과 산출량은 최저임금이 경쟁 임금과 같을 때
+    가장 큽니다.
+
+    **결과에서 바뀌는 것.** S1은 후생 뒤에 행을 추가합니다(따라서 1~63행의 번호는 그대로입니다).
+    저소득 가계의 고용률과 실업률, 임금 마크다운 $w^L/MPL^L$, 고용주의 이윤입니다. 실업이 있으면
+    지니계수는 네 집단(실업자가 별도의 집단)으로 계산하고, 저소득 가계의 후생은 취업자와 실업자의
+    평균입니다. 이행경로는 해당 체제에 있는 정상상태를 중심으로 계산합니다. 어떤 해에 시장의
+    체제가 바뀌면(예: 자본이 조정되면서 최저임금이 구속력을 잃음) 앱이 이를 알리며, 그 해들의
+    경로는 근사치입니다.
+    """))
+    with st.container(border=True):
+        st.markdown(IN_SYMBOLS)
+        st.latex(r"w^L\Big(1 + \frac{1}{n\,\varepsilon}\Big) = \frac{\theta_2 Y}{N_2},"
+                 r"\qquad \varepsilon = \frac{Z}{w' - Z},\qquad w' = (1 - h^L\tau^N)\,w^L")
+        st.latex(r"\pi = \theta_2 Y - w^L N_2,\qquad \tau^K(\theta_K Y + \pi) = f^K G")
+        st.latex(r"w_{\min} > w_c:\quad N_2 = \frac{\theta_2 Y}{w_{\min}},\qquad e = \frac{N_2}{\lambda^L N^L(w_{\min})},"
+                 r"\qquad u^L = e\,u(C^L_e, N^L) + (1-e)\,u(C^L_u, 0)")

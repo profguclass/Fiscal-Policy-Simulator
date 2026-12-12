@@ -210,6 +210,13 @@ class SteadyState:
     # Shares (capital, labor, consumption, lump-sum) that finance spending above this
     # steady state's G along a path (item C4); None means the same as tax_mix.
     tax_mix_d: Optional[tuple] = None
+    # Low-income labor market (defaults = competitive, no minimum wage).
+    n_emp: float = np.inf   # number of employers setting the low-income wage
+    wbar: float = 0.0       # minimum wage (a level; 0 = none)
+    regime: str = "employers"  # 'employers', 'supply' or 'demand' (see _ss_solve_wage_setting)
+    pi: float = 0.0         # employers' profit theta_2*Y - wL*lam_L*NL, owned with capital
+    e_L: float = 1.0        # low-income employment rate (< 1 only in the 'demand' regime)
+    NL_emp: float = 0.0     # hours of an employed low-income household (NL = e_L*NL_emp)
 
     @property
     def mix_d(self) -> tuple:
@@ -267,11 +274,18 @@ class SteadyState:
 
 def _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
               theta_L, phi, lam_M, lam_L, htm_share, sigma, alpha_H, kshare_M=KSHARE_M,
-              htm_share_L=HTM_L_TAX_SHARE, gt_share_M=GT_SHARE_M, x0=None) -> dict:
+              htm_share_L=HTM_L_TAX_SHARE, gt_share_M=GT_SHARE_M, x0=None, *,
+              n_emp=np.inf, wbar=0.0) -> dict:
     """Unvalidated steady state. The capital-tax rate, K/Y, KG/Y, the consumption share
     and the consumer price are known in closed form; Newton's method then solves
     (log E_H, log E_M, log N2, tau_n) from each type's hours adding up and the labor tax
-    raising f_N*G."""
+    raising f_N*G. With n_emp employers in the low-income market (np.inf = competitive)
+    or a minimum wage wbar > 0, see _ss_solve_wage_setting."""
+    if np.isfinite(n_emp) or wbar > 0:
+        return _ss_solve_wage_setting(
+            theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix, theta_L,
+            phi, lam_M, lam_L, htm_share, sigma, alpha_H, kshare_M, htm_share_L,
+            gt_share_M, n_emp, wbar)
     lam_H, _, _ = _shares(lam_M, lam_L)
     theta_K, theta_1, theta_2 = 1.0 - theta_N, theta_N - theta_N2, theta_N2
     if not (0 < theta_2 < theta_N):
@@ -334,27 +348,139 @@ def _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix
     return sol
 
 
+def _low_income_wage(MPL, Abar, net_factor, n_emp):
+    """Wage set by n_emp Cournot employers in the low-income market: the positive root of
+    w*(1 + 1/(n*eps)) = MPL, where eps = Abar/(w' - Abar) is the elasticity of low-income
+    hours, w' = net_factor*w the after-tax wage and Abar = theta_L*(m + p*phi*GC)."""
+    if np.isinf(n_emp):
+        return MPL
+    a, b = net_factor / (n_emp * Abar), 1.0 - 1.0 / n_emp
+    return (-b + np.sqrt(b * b + 4.0 * a * MPL)) / (2.0 * a)
+
+
+def _ss_solve_wage_setting(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT,
+                           tax_mix, theta_L, phi, lam_M, lam_L, htm_share, sigma, alpha_H,
+                           kshare_M, htm_share_L, gt_share_M, n_emp, wbar) -> dict:
+    """Steady state when n_emp employers set the low-income wage (np.inf = competitive)
+    and/or a minimum wage wbar (a level; 0 = none) applies. Profits
+    pi = theta_2*Y - w_L*N2 go to capital owners in their capital shares and are taxed at
+    tau_k, so tau_k becomes a fifth unknown. Regimes, tried in order:
+      'employers': the employers' wage w_m is at least wbar;
+      'supply':    wbar binds and employers hire every hour offered (MPL >= wbar);
+      'demand':    wbar is above the competitive wage; employers hire theta_2*Y/wbar
+                   and jobs are rationed at random (employment rate e < 1)."""
+    if not (n_emp >= 1):
+        raise ValueError("The number of employers in the low-income market must be at least 1.")
+    base = _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix,
+                     theta_L, phi, lam_M, lam_L, htm_share, sigma, alpha_H, kshare_M,
+                     htm_share_L, gt_share_M)  # competitive solution: starting point
+    lam_H, _, _ = _shares(lam_M, lam_L)
+    theta_K, theta_1, theta_2 = 1.0 - theta_N, theta_N - theta_N2, theta_N2
+    f_K, f_N, f_C, f_L = tax_mix
+    s_G = s_IG + s_GC + s_GT
+    kgy = s_IG / delta
+
+    def solve(x, regime):
+        E_H, E_M, N2, tau_n, tau_k = np.exp(x[0]), np.exp(x[1]), np.exp(x[2]), x[3], x[4]
+        ky = (1.0 - tau_k) * theta_K / (r + delta)
+        s_I = delta * ky
+        s_C = 1.0 - s_I - s_IG - s_GC
+        p = 1.0 + f_C * s_G / s_C
+        scale = A * ky ** theta_K * (kgy ** theta_G if theta_G > 0 else 1.0)
+        N1, mH, mM = _primary(E_H, E_M, sigma, alpha_H)
+        Y = (scale * N1 ** theta_1 * N2 ** theta_2) ** (1.0 / (1.0 - theta_K - theta_G))
+        wH, wM, MPL = theta_1 * Y / N1 * mH, theta_1 * Y / N1 * mM, theta_2 * Y / N2
+        GC, T = s_GC * Y, f_L * s_G * Y
+        mL = (1.0 - gt_share_M) * s_GT * Y / lam_L - T
+        net_L = 1.0 - htm_share_L * tau_n
+        Abar = theta_L * (mL + p * phi * GC)
+        if regime == "employers":
+            if np.isfinite(n_emp) and Abar <= 0:
+                raise ValueError("With employers setting the low-income wage, low-income "
+                                 "households' non-wage income must be positive; lower the "
+                                 "lump-sum tax's share (item B).")
+            wL = _low_income_wage(MPL, Abar, net_L, n_emp)
+        else:
+            wL = wbar
+        NL_emp, CL_emp = _htm_choice(net_L * wL, mL, GC, theta_L, phi, p)
+        if regime == "demand":
+            e = N2 / (lam_L * NL_emp)
+            CL = e * CL_emp + (1.0 - e) * mL / p
+            resid3 = MPL / wbar - 1.0
+        else:
+            e, CL = 1.0, CL_emp
+            resid3 = lam_L * NL_emp / N2 - 1.0
+        pi = theta_2 * Y - wL * N2
+        div_M = kshare_M * (r * ky * Y + (1.0 - tau_k) * pi) / lam_M
+        NM, CM = _htm_choice((1.0 - htm_share * tau_n) * wM,
+                             div_M + gt_share_M * s_GT * Y / lam_M - T, GC, theta_L, phi, p)
+        CH = (s_C * Y - lam_M * CM - lam_L * CL) / lam_H
+        NH = 1.0 - theta_L * p * (CH + phi * GC) / ((1.0 - tau_n) * wH)
+        base_tax = lam_H * wH * NH + htm_share * lam_M * wM * NM + htm_share_L * wL * N2
+        resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, resid3,
+                 (tau_n * base_tax - f_N * s_G * Y) / Y,
+                 (tau_k * (theta_K * Y + pi) - f_K * s_G * Y) / Y]
+        return dict(Y=Y, wH=wH, wM=wM, wL=wL, tau_n=tau_n, tau_k=tau_k, NH=NH, NM=NM,
+                    NL=N2 / lam_L, CH=CH, CM=CM, CL=CL, p=p, s_I=s_I, s_C=s_C, ky=ky,
+                    kgy=kgy, s_G=s_G, MPL_L=MPL, pi=pi, e_L=e, NL_emp=NL_emp,
+                    CL_emp=CL_emp, CL_unemp=mL / p, resid=resid)
+
+    def run(regime, x0):
+        x = _newton(lambda x: solve(x, regime)["resid"], x0)
+        sol = solve(x, regime)
+        sol.update(x=x, regime=regime, n_emp=n_emp, wbar=wbar,
+                   N=lam_H * sol["NH"] + lam_M * sol["NM"] + lam_L * sol["NL"])
+        return sol
+
+    if np.isinf(n_emp):
+        # Competitive: the employers' wage is the market wage base["wL"], and no floor can
+        # be supply-constrained, so either the floor does not bind or demand does.
+        if wbar <= base["wL"]:
+            base.update(regime="employers", n_emp=n_emp, wbar=wbar, pi=0.0, e_L=1.0,
+                        NL_emp=base["NL"])
+            return base
+        sol = run("demand", np.append(base["x"], base["tau_k"]))
+    else:
+        sol = run("employers", np.append(base["x"], base["tau_k"]))
+        if wbar <= sol["wL"]:
+            return sol
+        sol = run("supply", sol["x"])
+        if sol["MPL_L"] >= wbar * (1.0 - 1e-12):
+            return sol
+        sol = run("demand", sol["x"])
+    if not (0.0 < sol["e_L"] <= 1.0 + 1e-12):
+        raise ValueError("The minimum wage is so high that no low-income job survives; "
+                         "lower the minimum wage (item D5).")
+    return sol
+
+
 def steady_state(theta_N: float, theta_N2: float, delta: float, r: float, A: float,
                  theta_G: float, s_IG: float, s_GT: float, tax_mix, theta_L: float,
                  alpha_H: float, s_GC: float = 0.0, phi: float = 0.0,
                  lam_M: float = LAM_M, lam_L: float = LAM_L,
                  htm_share: float = HTM_LABOR_TAX_SHARE, sigma: float = SIGMA,
                  kshare_M: float = KSHARE_M, htm_share_L: float = HTM_L_TAX_SHARE,
-                 gt_share_M: float = GT_SHARE_M) -> SteadyState:
+                 gt_share_M: float = GT_SHARE_M, n_emp: float = np.inf,
+                 wbar: float = 0.0) -> SteadyState:
     """Exact steady state of the model for given parameters, government-spending
-    composition (s_IG, s_GC, s_GT), and tax mix."""
+    composition (s_IG, s_GC, s_GT), and tax mix. n_emp employers set the low-income
+    wage (np.inf = competitive); wbar is a minimum wage (a level; 0 = none)."""
     mix = _tax_mix(tax_mix)
     sol = _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, mix,
                     theta_L, phi, lam_M, lam_L, htm_share, sigma, alpha_H, kshare_M,
-                    htm_share_L, gt_share_M)
+                    htm_share_L, gt_share_M, n_emp=n_emp, wbar=wbar)
     if not (0 < sol["NH"] < 1):
         raise ValueError(f"Implied high-income hours N={sol['NH']:.3f} are outside (0,1).")
-    if sol["NM"] >= 1 or sol["NL"] >= 1:
+    if sol["NM"] >= 1 or sol["NL"] >= 1 or sol.get("NL_emp", 0.0) >= 1:
         raise ValueError("The lump-sum tax exceeds what a middle- or low-income household can "
                          "earn even working all its time; lower the lump-sum tax's share (item B).")
     if min(sol["CH"], sol["CM"], sol["CL"]) <= 0:
         raise ValueError("Implied consumption of one household type is <= 0; "
                          "try different household shares or a different composition.")
+    if sol.get("e_L", 1.0) < 1 and sol["CL_unemp"] <= 0:
+        raise ValueError("With the minimum wage some low-income households are unemployed, "
+                         "and their cash transfer does not cover the lump-sum tax; lower the "
+                         "lump-sum tax's share (item B) or the minimum wage (item D5).")
     if not (0 <= sol["tau_n"] < 1):
         raise ValueError("Implied labor-tax rate is outside [0,1); lower the labor tax's "
                          "share (item B) or G/Y (item A1).")
@@ -370,6 +496,8 @@ def steady_state(theta_N: float, theta_N2: float, delta: float, r: float, A: flo
         G=s_G * Y, IG=s_IG * Y, GC=s_GC * Y, GT=s_GT * Y,
         wH=sol["wH"], wM=sol["wM"], wL=sol["wL"], CH=sol["CH"], CM=sol["CM"], CL=sol["CL"],
         NH=sol["NH"], NM=sol["NM"], NL=sol["NL"],
+        n_emp=n_emp, wbar=wbar, regime=sol.get("regime", "employers"),
+        pi=sol.get("pi", 0.0), e_L=sol.get("e_L", 1.0), NL_emp=sol.get("NL_emp", sol["NL"]),
     )
 
 
@@ -380,14 +508,16 @@ def steady_state_for_policy(theta_N: float, theta_N2: float, delta: float, r: fl
                             lam_L: float = LAM_L, htm_share: float = HTM_LABOR_TAX_SHARE,
                             sigma: float = SIGMA, kshare_M: float = KSHARE_M,
                             htm_share_L: float = HTM_L_TAX_SHARE,
-                            gt_share_M: float = GT_SHARE_M) -> SteadyState:
+                            gt_share_M: float = GT_SHARE_M, n_emp: float = np.inf,
+                            wbar: float = 0.0) -> SteadyState:
     """Steady state for a given total government-spending ratio s_G_total, split
     into fixed composition fractions f_IG+f_GC+f_GT=1 of that total."""
     s_IG, s_GC, s_GT = s_G_total * f_IG, s_G_total * f_GC, s_G_total * f_GT
     return steady_state(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GT, tax_mix,
                         theta_L, alpha_H, s_GC=s_GC, phi=phi, lam_M=lam_M, lam_L=lam_L,
                         htm_share=htm_share, sigma=sigma, kshare_M=kshare_M,
-                        htm_share_L=htm_share_L, gt_share_M=gt_share_M)
+                        htm_share_L=htm_share_L, gt_share_M=gt_share_M, n_emp=n_emp,
+                        wbar=wbar)
 
 
 def calibrate(theta_N: float, delta: float, r: float, A: float, theta_G: float,
@@ -435,7 +565,10 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     receive the share k_M. The
     capital-tax rate is f_K*G / (theta_K*Y), since rental income is theta_K*Y. The
     lump-sum tax is f_L*G per person. Along a path, spending above ss.G is financed by
-    the shares ss.mix_d instead (item C4)."""
+    the shares ss.mix_d instead (item C4). With employers setting the low-income wage or
+    a minimum wage, see _eval_wage_setting."""
+    if _wage_setting(ss):
+        return _eval_wage_setting(ss, k, c, u, kg)
     lam_H, lam_M, lam_L = ss.shares
     theta_L, phi, h = ss.theta_L, ss.phi, ss.htm_share
     K, CH, KG = ss.K * np.exp(k), ss.CH * np.exp(c), ss.KG * np.exp(kg)
@@ -477,6 +610,86 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     e["I"] = Y - e["C"] - IG - GC
     e["Knext"] = (1.0 - ss.delta) * K + e["I"]
     e["R"] = 1.0 + (1.0 - e["tau_k"]) * ss.theta_K * Y / K - ss.delta
+    return e
+
+
+def _wage_setting(ss: SteadyState) -> bool:
+    """True if the low-income labor market departs from the competitive default: fewer
+    than infinitely many employers, or a minimum wage. Only then do the steady state and
+    the path use the wage-setting blocks; the default model runs unchanged."""
+    return bool(np.isfinite(ss.n_emp) or ss.wbar > 0)
+
+
+def _eval_wage_setting(ss: SteadyState, k: float, c: float, u, kg: float,
+                       regime: Optional[str] = None) -> dict:
+    """_eval for a low-income market with n_emp wage-setting employers and/or a minimum
+    wage ss.wbar, in the given regime (default: the steady state's own, ss.regime; see
+    _ss_solve_wage_setting). Employers' profit pi = theta_2*Y - wL*N2 is capital income: it
+    is taxed at tau_k = R_K/(theta_K*Y + pi) and paid out with the capital fund. Also
+    returns 'regime_ok': whether this year's allocation is consistent with the regime."""
+    regime = ss.regime if regime is None else regime
+    lam_H, lam_M, lam_L = ss.shares
+    theta_L, phi, h, hL = ss.theta_L, ss.phi, ss.htm_share, ss.htm_share_L
+    K, CH, KG = ss.K * np.exp(k), ss.CH * np.exp(c), ss.KG * np.exp(kg)
+    u_IG, u_GC, u_GT = u
+    IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
+    G = IG + GC + GT
+    R_K, R_N, R_C, T = (f * ss.G + d * (G - ss.G) for f, d in zip(ss.tax_mix, ss.mix_d))
+    base_Y = ss.A * K ** ss.theta_K * (KG ** ss.theta_G if (ss.theta_G > 0 and KG > 0) else 1.0)
+    mL = (1.0 - ss.gt_share_M) * GT / lam_L - T
+
+    def block(x):
+        E_H, E_M, N2, tau_n, p = np.exp(x[0]), np.exp(x[1]), np.exp(x[2]), x[3], x[4]
+        D = x[5] * ss.Y
+        N1, mH, mM = _primary(E_H, E_M, ss.sigma, ss.alpha_H)
+        Y = base_Y * N1 ** ss.theta_1 * N2 ** ss.theta_N2
+        wH, wM, MPL = ss.theta_1 * Y / N1 * mH, ss.theta_1 * Y / N1 * mM, ss.theta_N2 * Y / N2
+        net_L = 1.0 - hL * tau_n
+        Abar = theta_L * (mL + p * phi * GC)
+        wL = _low_income_wage(MPL, Abar, net_L, ss.n_emp) if regime == "employers" else ss.wbar
+        NL_emp, CL_emp = _htm_choice(net_L * wL, mL, GC, theta_L, phi, p)
+        if regime == "demand":
+            e_L = N2 / (lam_L * NL_emp)
+            CL = e_L * CL_emp + (1.0 - e_L) * mL / p
+            resid3 = MPL / ss.wbar - 1.0
+        else:
+            e_L, CL = 1.0, CL_emp
+            resid3 = lam_L * NL_emp / N2 - 1.0
+        pi = ss.theta_N2 * Y - wL * N2
+        NM, CM = _htm_choice((1.0 - h * tau_n) * wM,
+                             ss.kshare_M * D / lam_M + ss.gt_share_M * GT / lam_M - T, GC,
+                             theta_L, phi, p)
+        NH = 1.0 - theta_L * p * (CH + phi * GC) / ((1.0 - tau_n) * wH)
+        C = lam_H * CH + lam_M * CM + lam_L * CL
+        base = lam_H * wH * NH + h * lam_M * wM * NM + hL * wL * N2
+        resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, resid3,
+                 (tau_n * base - R_N) / ss.Y, ((p - 1.0) * C - R_C) / ss.Y,
+                 # payout = after-tax capital income incl. profits - investment
+                 (D - (ss.theta_K * Y + pi - R_K - (Y - C - IG - GC))) / ss.Y]
+        return dict(Y=Y, wH=wH, wM=wM, wL=wL, tau_n=tau_n, p=p, NH=NH, NM=NM,
+                    NL=N2 / lam_L, CH=CH, CM=CM, CL=CL, C=C, D=D, MPL_L=MPL, pi=pi,
+                    e_L=e_L, NL_emp=NL_emp, CL_emp=CL_emp, CL_unemp=mL / p, Abar=Abar,
+                    net_L=net_L, resid=resid)
+
+    x0 = (np.log(lam_H * ss.NH), np.log(lam_M * ss.NM), np.log(lam_L * ss.NL), ss.tau_n,
+          1.0 + ss.tau_c, (ss.r * ss.K + (1.0 - ss.tau_k) * ss.pi) / ss.Y)
+    e = block(_newton(lambda x: block(x)["resid"], x0))
+    Y = e["Y"]
+    e["N"] = lam_H * e["NH"] + lam_M * e["NM"] + lam_L * e["NL"]
+    e["tau_k"] = R_K / (ss.theta_K * Y + e["pi"])
+    e["I"] = Y - e["C"] - IG - GC
+    e["Knext"] = (1.0 - ss.delta) * K + e["I"]
+    e["R"] = 1.0 + (1.0 - e["tau_k"]) * ss.theta_K * Y / K - ss.delta
+    # Is the regime right for this year? (tolerances absorb solver noise)
+    tol = 1e-9
+    if regime == "employers":
+        e["regime_ok"] = e["wL"] >= ss.wbar * (1.0 - tol)
+    elif regime == "supply":
+        eps = e["Abar"] / (e["net_L"] * ss.wbar - e["Abar"])
+        mc = ss.wbar * (1.0 + 1.0 / (ss.n_emp * eps)) if np.isfinite(ss.n_emp) else ss.wbar
+        e["regime_ok"] = ss.wbar * (1.0 - tol) <= e["MPL_L"] <= mc * (1.0 + tol)
+    else:
+        e["regime_ok"] = 0.0 < e["e_L"] <= 1.0 + tol
     return e
 
 
@@ -633,6 +846,9 @@ class TransitionPath:
     # steady state the path is linearized around, shape (6, T): the input to
     # `household_outcomes`.
     state: Optional[np.ndarray] = None
+    # Years whose allocation does not fit the regime the path was solved in (only with
+    # wage-setting employers or a minimum wage; see check_regimes). Empty = none.
+    regime_breaks: tuple = ()
 
 
 def simulate_transition(ss_ref: SteadyState, u_path: np.ndarray,
@@ -667,12 +883,26 @@ def simulate_transition(ss_ref: SteadyState, u_path: np.ndarray,
     r_dev_bp[-1] = r_dev_bp[-2]
 
     Y, N = dev("Y"), dev("N")
+    breaks = check_regimes(ss_ref, state) if _wage_setting(ss_ref) else ()
     return TransitionPath(
         years=np.arange(T_sim), Y=Y, C=dev("C"), I=dev("I"), K=100.0 * k, KG=100.0 * kg_full,
         N=N, W=Y - N, WH=dev("wH"), WM=dev("wM"), WL=dev("wL"),  # average wage: theta_N*Y/N
         G=100.0 * np.log1p(u_full.sum(axis=1)), r_bp=r_dev_bp,
         CH=100.0 * c, CM=dev("CM"), CL=dev("CL"), NH=dev("NH"), NM=dev("NM"), NL=dev("NL"),
-        state=state)
+        state=state, regime_breaks=breaks)
+
+
+def check_regimes(ss: SteadyState, state: np.ndarray, years: int = 100) -> tuple:
+    """Years (among the first `years`) in which the low-income market, solved exactly
+    at the path's state, would leave the regime of `ss` that the path is linearized in,
+    e.g. a minimum wage that stops binding as capital adjusts. The path is then only
+    approximate in those years."""
+    out = []
+    for t in range(min(years, state.shape[1])):
+        k, c, u_IG, u_GC, u_GT, kg = state[:, t]
+        if not _eval_wage_setting(ss, k, c, (u_IG, u_GC, u_GT), kg)["regime_ok"]:
+            out.append(t)
+    return tuple(out)
 
 
 # --------------------------------------------------------------------------
@@ -697,7 +927,8 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
                    sigma: float = SIGMA, kshare_M: float = KSHARE_M,
                    htm_share_L: float = HTM_L_TAX_SHARE,
                    gt_share_M: float = GT_SHARE_M,
-                   financing_change: Optional[Financing] = None) -> PolicyExperiment:
+                   financing_change: Optional[Financing] = None,
+                   n_emp: float = np.inf, wbar: float = 0.0) -> PolicyExperiment:
     """Full comparative-steady-state + transition-path experiment for a change in total
     government spending from s_G_old, with composition fractions (f_IG, f_GC, f_GT), to
     s_G_new, with composition f_new = (f_IG, f_GC, f_GT) of the new total (by default
@@ -706,7 +937,9 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
     the new steady state raises s_G_old*Y with `financing` and (s_G_new - s_G_old)*Y with
     it, and a temporary change is financed by it while it lasts. Its shares sum to 1 but
     may be negative (a tax cut swapped for another tax), as long as no tax's total revenue
-    is. By default the change is financed like the rest."""
+    is. By default the change is financed like the rest. n_emp employers set the
+    low-income wage (np.inf = competitive); wbar is a minimum wage (a level; 0 = none),
+    in force in both steady states and along the path."""
     mix = _tax_mix(financing)
     mix_new = mix
     if financing_change is not None:
@@ -722,7 +955,8 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
                              "negative.")
         mix_new = tuple(max(v, 0.0) for v in mix_new)
     common = dict(phi=phi, lam_M=lam_M, lam_L=lam_L, htm_share=htm_share, sigma=sigma,
-                  kshare_M=kshare_M, htm_share_L=htm_share_L, gt_share_M=gt_share_M)
+                  kshare_M=kshare_M, htm_share_L=htm_share_L, gt_share_M=gt_share_M,
+                  n_emp=n_emp, wbar=wbar)
     ss_old = steady_state_for_policy(theta_N, theta_N2, delta, r, A, theta_G, s_G_old, f_IG,
                                      f_GT, theta_L, mix, alpha_H, f_GC=f_GC, **common)
     nf_IG, nf_GC, nf_GT = (f_IG, f_GC, f_GT) if f_new is None else f_new
@@ -785,7 +1019,12 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
     each year's static block is solved exactly. Incomes are per person: market labor
     and capital income (before tax), and disposable income = the right-hand side of
     each household's budget constraint, net of the lump-sum tax T (spent on
-    consumption including the consumption tax, and on investment)."""
+    consumption including the consumption tax, and on investment). Employers' profit pi
+    (only with wage-setting employers, else 0) is capital income, owned like capital.
+    Low-income households are split into employed (share e_L of them) and unemployed
+    (only under a binding minimum wage): labor_Le, income_Le, CL_emp, NL_emp per employed
+    and income_Lu, CL_unemp per unemployed household; labor_L, income_L, CL and NL are
+    the low-income averages."""
     lam_H, lam_M, lam_L = ss.shares
     h = ss.htm_share
     rows = []
@@ -799,20 +1038,31 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
         KM = ss.kshare_M * K / lam_M          # capital per middle-income household
         T = ss.tax_mix[3] * ss.G + ss.mix_d[3] * (IG + GC + GT - ss.G)
         wH, wM, wL = e["wH"], e["wM"], e["wL"]
+        pi = e.get("pi", 0.0)
+        e_L, NL_emp = e.get("e_L", 1.0), e.get("NL_emp", e["NL"])
+        transfer_L = (1.0 - ss.gt_share_M) * GT / lam_L - T
         rows.append(dict(
             Y=e["Y"], N=e["N"], wH=wH, wM=wM, wL=wL,
             w=ss.theta_N * e["Y"] / e["N"], R=R, tau_k=tau_k, tau_n=tau_n,
             tau_nM=h * tau_n, tau_nL=ss.htm_share_L * tau_n, tau_c=e["p"] - 1.0, T=T,
             G=IG + GC + GT, IG=IG, GC=GC, GT=GT,
             CH=e["CH"], CM=e["CM"], CL=e["CL"], NH=e["NH"], NM=e["NM"], NL=e["NL"],
-            labor=ss.theta_N * e["Y"], capital=R * K,
+            labor=ss.theta_N * e["Y"] - pi, capital=R * K + pi,
             labor_H=wH * e["NH"], labor_M=wM * e["NM"], labor_L=wL * e["NL"],
-            capital_H=R * KH, capital_M=R * KM,
-            income_H=(1.0 - tau_n) * wH * e["NH"] + (1.0 - tau_k) * R * KH - T,
+            capital_H=R * KH + (1.0 - ss.kshare_M) * pi / lam_H,
+            capital_M=R * KM + ss.kshare_M * pi / lam_M,
+            income_H=((1.0 - tau_n) * wH * e["NH"] + (1.0 - tau_k) * R * KH - T
+                      + (1.0 - tau_k) * (1.0 - ss.kshare_M) * pi / lam_H),
             income_M=((1.0 - h * tau_n) * wM * e["NM"] + (1.0 - tau_k) * R * KM
-                      + ss.gt_share_M * GT / lam_M - T),
+                      + ss.gt_share_M * GT / lam_M - T
+                      + (1.0 - tau_k) * ss.kshare_M * pi / lam_M),
             income_L=((1.0 - ss.htm_share_L * tau_n) * wL * e["NL"]
                       + (1.0 - ss.gt_share_M) * GT / lam_L - T),
+            pi=pi, e_L=e_L, NL_emp=NL_emp,
+            CL_emp=e.get("CL_emp", e["CL"]), CL_unemp=transfer_L / e["p"],
+            labor_Le=wL * NL_emp,
+            income_Le=(1.0 - ss.htm_share_L * tau_n) * wL * NL_emp + transfer_L,
+            income_Lu=transfer_L,
         ))
     out = {key: np.array([row[key] for row in rows]) for key in rows[0]}
     out["shares"] = ss.shares
@@ -829,9 +1079,50 @@ def gini(shares, incomes) -> np.ndarray:
     return total / (2.0 * mean)
 
 
+def _has_unemployment(out: dict) -> bool:
+    return bool(np.any(np.asarray(out["e_L"]) < 1.0))
+
+
+def income_groups(out: dict, kind: str) -> tuple:
+    """(population shares, incomes) of the household groups in `out` (from
+    household_outcomes) for the Gini coefficient; kind is "market" (labor plus capital
+    income, before taxes and transfers) or "disposable" (income_H/M/L). With unemployment
+    the low-income group is split into employed and unemployed households, whose shares
+    lam_L*e_L and lam_L*(1-e_L) may vary by year."""
+    lam_H, lam_M, lam_L = out["shares"]
+    if kind == "market":
+        inc = {"H": out["labor_H"] + out["capital_H"], "M": out["labor_M"] + out["capital_M"],
+               "L": out["labor_L"], "Le": out["labor_Le"], "Lu": 0.0 * out["labor_L"]}
+    else:
+        inc = {"H": out["income_H"], "M": out["income_M"], "L": out["income_L"],
+               "Le": out["income_Le"], "Lu": out["income_Lu"]}
+    if not _has_unemployment(out):
+        return (lam_H, lam_M, lam_L), [inc["H"], inc["M"], inc["L"]]
+    e = np.asarray(out["e_L"])
+    return ((lam_H, lam_M, lam_L * e, lam_L * (1.0 - e)),
+            [inc["H"], inc["M"], inc["Le"], inc["Lu"]])
+
+
+def gini_of(out: dict, kind: str) -> np.ndarray:
+    """Gini coefficient of market or disposable income (see income_groups) along `out`."""
+    return gini(*income_groups(out, kind))
+
+
 def period_utility(C, N, GC, theta_L: float, phi: float):
     """u = ln(C + phi*GC) + theta_L*ln(1-N), the same for every household type."""
     return np.log(C + phi * GC) + theta_L * np.log(1.0 - N)
+
+
+def type_utility(out: dict, i: str, theta_L: float, phi: float):
+    """Average period utility of household type i ("H", "M", "L") along `out` (from
+    household_outcomes). Low-income households under a binding minimum wage average
+    over the employed (share e_L) and the unemployed (no work, consumption CL_unemp)."""
+    if i != "L" or not _has_unemployment(out):
+        return period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi)
+    e = np.asarray(out["e_L"])
+    u_emp = period_utility(out["CL_emp"], out["NL_emp"], out["GC"], theta_L, phi)
+    u_unemp = np.log(np.where(e < 1.0, out["CL_unemp"] + phi * out["GC"], 1.0))
+    return np.where(e < 1.0, e * u_emp + (1.0 - e) * u_unemp, u_emp)
 
 
 WELFARE_LAST_YEAR = 100  # welfare sums years 0..100, then holds year 100 forever
@@ -854,7 +1145,7 @@ def welfare_gains(bench: dict, out: dict, beta: float, theta_L: float, phi: floa
     one common % change for everyone that gives the same population-weighted (with
     out's shares) lifetime utility."""
     def avg_u(i):  # (1-beta) * lifetime utility, i.e. its per-year equivalent
-        u = period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi)[:last_year + 1]
+        u = type_utility(out, i, theta_L, phi)[:last_year + 1]
         if long_run:
             return u[-1]
         disc = beta ** np.arange(len(u))
@@ -869,8 +1160,7 @@ def period_welfare_gains(bench: dict, out: dict, theta_L: float, phi: float) -> 
     """Each year's utility along the path `out` as a consumption-equivalent % gain over
     the steady state `bench`: the % change in benchmark private consumption that gives
     the same utility as that year. Same conversion as welfare_gains, year by year."""
-    target = {i: period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi)
-              for i in _welfare_types(bench, out)}
+    target = {i: type_utility(out, i, theta_L, phi) for i in _welfare_types(bench, out)}
     return consumption_equivalent(bench, target, out["shares"], theta_L, phi)
 
 
@@ -883,12 +1173,36 @@ def consumption_equivalent(bench: dict, target: dict, shares, theta_L: float,
     weight = dict(zip(TYPES, shares))
     total = sum(weight[i] for i in target)
 
+    unemp_L = _has_unemployment(bench)
+
     def bench_u(i, mu):
+        if i == "L" and unemp_L:  # every low-income household's consumption scaled by 1+mu
+            e = bench["e_L"][0]
+            return (e * period_utility(bench["CL_emp"][0] * (1.0 + mu), bench["NL_emp"][0],
+                                       bench["GC"][0], theta_L, phi)
+                    + (1.0 - e) * np.log(bench["CL_unemp"][0] * (1.0 + mu)
+                                         + phi * bench["GC"][0]))
         return period_utility(bench["C" + i][0] * (1.0 + mu), bench["N" + i][0],
                               bench["GC"][0], theta_L, phi)
 
+    def bisect(excess, shape):
+        # Bisection on every element at once; a year with no valid allocation stays nan.
+        lo, hi = np.full(shape, -1.0 + 1e-12), np.ones(shape)
+        while np.any(excess(hi) < 0):
+            hi = np.where(excess(hi) < 0, 2.0 * hi, hi)
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            below = excess(mid) < 0
+            lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
+        return 100.0 * 0.5 * (lo + hi)
+
     gains = {}
     for i, u in target.items():
+        if i == "L" and unemp_L:
+            u = np.asarray(u, dtype=float)
+            gains[i] = np.where(np.isfinite(u),
+                                bisect(lambda mu: bench_u("L", mu) - u, u.shape), np.nan)
+            continue
         x = np.exp(u - theta_L * np.log(1.0 - bench["N" + i][0])) - phi * bench["GC"][0]
         gains[i] = 100.0 * (x / bench["C" + i][0] - 1.0)
 
@@ -897,13 +1211,5 @@ def consumption_equivalent(bench: dict, target: dict, shares, theta_L: float,
     def excess(mu):
         return sum(weight[i] * bench_u(i, mu) for i in target) / total - goal
 
-    # Bisection on every element at once; a year with no valid allocation stays nan.
-    lo, hi = np.full(goal.shape, -1.0 + 1e-12), np.ones(goal.shape)
-    while np.any(excess(hi) < 0):
-        hi = np.where(excess(hi) < 0, 2.0 * hi, hi)
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
-        below = excess(mid) < 0
-        lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
-    gains["all"] = np.where(np.isfinite(goal), 100.0 * 0.5 * (lo + hi), np.nan)
+    gains["all"] = np.where(np.isfinite(goal), bisect(excess, goal.shape), np.nan)
     return gains
