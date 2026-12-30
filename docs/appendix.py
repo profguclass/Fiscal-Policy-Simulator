@@ -15,14 +15,18 @@ def render(ko=False):
         return kr if ko else en
 
     # Any equation still wider than a narrow window scrolls inside its box. The
-    # padding absorbs KaTeX's 1-2px overhang, so equations that fit show no scrollbar.
+    # padding absorbs KaTeX's 1-2px overhang, so equations that fit show no scrollbar and
+    # nothing is cut at the bottom.
     # In a high-contrast theme (e.g. Windows contrast themes) the browser paints a strip
     # behind each text, which would hide the letters under hats and bars.
     st.markdown(
         "<style>"
         '[data-testid="stMarkdownContainer"]:has(> .katex-display)'
         " { min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; }"
-        " .katex-display { padding: 0 4px; }"
+        " .katex-display { padding: 0 4px 8px; max-width: 100%; overflow-x: auto; overflow-y: hidden; }"
+        # Except on a phone, a formula in the text or a table stays on one line.
+        " @media (min-width: 640px)"
+        " { p .katex, li .katex, td .katex { white-space: nowrap; } }"
         " @media (forced-colors: active)"
         " { .katex { forced-color-adjust: none; color: CanvasText; } }"
         "</style>",
@@ -505,8 +509,8 @@ def render(ko=False):
         st.latex(
             r"\begin{aligned}\mathcal{L} = \sum_{t=0}^{\infty} \beta^t \Big\{ "
             r"&\ln\big(C^H_t+\phi\,G^C_t\big) + \theta_L \ln\big(1-N^H_t\big) \\ "
-            r"&+ \mu_t\Big[(1-\tau^N_t)\,w^H_t N^H_t + (1-\tau^K_t)\,R_t K^H_t "
-            r"- T_t - (1+\tau^C_t)\,C^H_t - K^H_{t+1} + (1-\delta)K^H_t\Big] \Big\}\end{aligned}"
+            r"&+ \mu_t\Big[(1-\tau^N_t)\,w^H_t N^H_t + (1-\tau^K_t)\,R_t K^H_t - T_t \\ "
+            r"&\qquad\quad - (1+\tau^C_t)\,C^H_t - K^H_{t+1} + (1-\delta)K^H_t\Big] \Big\}\end{aligned}"
         )
         st.markdown(FOC)
         st.latex(r"\partial C^H_t:\quad \frac{1}{C^H_t+\phi\,G^C_t} = \mu_t\,(1+\tau^C_t)")
@@ -574,16 +578,14 @@ def render(ko=False):
         st.latex(r"(1+\tau^C_t)\,C^M_t = \big(1-h\,\tau^N_t\big)\,w^M_t N^M_t "
                  r"+ \frac{k}{\lambda^M}\Big[(1-\tau^K_t)\,R_tK_t - I_t\Big] + \frac{g\,G^T_t}{\lambda^M} - T_t")
         st.latex(r"(1+\tau^C_t)\,C^L_t = \big(1-h^L\tau^N_t\big)\,w^L_t N^L_t + \frac{(1-g)\,G^T_t}{\lambda^L} - T_t")
-        st.markdown(T(
-            r"Write $\tilde w^i_t$ for the after-tax wage, $\tilde w^M_t=(1-h\,\tau^N_t)\,w^M_t$ and "
-            r"$\tilde w^L_t=(1-h^L\tau^N_t)\,w^L_t$, and $m^i_t$ for non-wage income, "
-            r"$m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]+gG^T_t/\lambda^M-T_t$ "
-            r"(the payout is $\frac{k}{\lambda^M}rK$ in steady state) and $m^L_t=(1-g)G^T_t/\lambda^L-T_t$.",
-            r"세후 임금을 $\tilde w^i_t$로 씁니다: $\tilde w^M_t=(1-h\,\tau^N_t)\,w^M_t$, "
-            r"$\tilde w^L_t=(1-h^L\tau^N_t)\,w^L_t$. 노동 외 소득은 $m^i_t$로 씁니다: "
-            r"$m^M_t=\frac{k}{\lambda^M}[(1-\tau^K_t)R_tK_t-I_t]+gG^T_t/\lambda^M-T_t$(정상상태에서 배당은 $\frac{k}{\lambda^M}rK$), "
-            r"$m^L_t=(1-g)G^T_t/\lambda^L-T_t$."
-        ))
+        st.markdown(T(r"Write $\tilde w^i_t$ for the after-tax wage:",
+                      r"세후 임금을 $\tilde w^i_t$로 씁니다."))
+        st.latex(r"\tilde w^M_t = \big(1-h\,\tau^N_t\big)\,w^M_t, \qquad \tilde w^L_t = \big(1-h^L\tau^N_t\big)\,w^L_t")
+        st.markdown(T(r"Write $m^i_t$ for non-wage income:", r"노동 외 소득은 $m^i_t$로 씁니다."))
+        st.latex(r"m^M_t = \frac{k}{\lambda^M}\Big[(1-\tau^K_t)\,R_tK_t - I_t\Big] + \frac{g\,G^T_t}{\lambda^M} - T_t, "
+                 r"\qquad m^L_t = \frac{(1-g)\,G^T_t}{\lambda^L} - T_t")
+        st.markdown(T(r"In steady state the payout, the first term of $m^M_t$, is $\frac{k}{\lambda^M}rK$.",
+                      r"정상상태에서 배당, 즉 $m^M_t$의 첫 항은 $\frac{k}{\lambda^M}rK$입니다."))
     st.markdown(T(
         """
     **What they do.** They follow the same work-versus-leisure rule as high-income
@@ -739,8 +741,8 @@ def render(ko=False):
     """))
     with st.container(border=True):
         st.markdown(IN_SYMBOLS)
-        st.latex(r"C_t = \sum_{i=H,M,L}\lambda^i C^i_t, \qquad N_t = \sum_{i=H,M,L}\lambda^i N^i_t, \qquad "
-                 r"K_t = \lambda^H K^H_t + \lambda^M K^M_t, \qquad K^M_t = \frac{k\,K_t}{\lambda^M}")
+        st.latex(r"C_t = \sum_{i=H,M,L}\lambda^i C^i_t, \qquad N_t = \sum_{i=H,M,L}\lambda^i N^i_t,")
+        st.latex(r"K_t = \lambda^H K^H_t + \lambda^M K^M_t, \qquad K^M_t = \frac{k\,K_t}{\lambda^M}")
         st.latex(r"Y_t = C_t + I_t + I^G_t + G^C_t \qquad (G^T_t "
                  + T(r"\text{ does not appear}", r"\text{는 나타나지 않음}") + r")")
 
@@ -924,8 +926,8 @@ def render(ko=False):
         st.markdown(T(r"How the real interest rate follows from $C/Y$: investment is what is left of output,",
                       r"$C/Y$에서 실질이자율이 정해지는 방법: 투자는 산출량에서 남는 부분이며,"))
         st.latex(r"\frac{I}{Y} = 1 - \frac{C}{Y} - \frac{G}{Y}\big(f^{IG}+f^{GC}\big) = 1-0.5-0.30\times0.8 = 0.26,")
-        st.latex(r"\frac{I}{Y} = \delta\,\frac{K}{Y} = \frac{\delta\,(1-\tau^K)\,\theta_K}{r+\delta}"
-                 r"\quad\Longrightarrow\quad r = \frac{\delta\,(1-\tau^K)\,\theta_K}{I/Y} - \delta"
+        st.latex(r"\frac{I}{Y} = \delta\,\frac{K}{Y} = \frac{\delta\,(1-\tau^K)\,\theta_K}{r+\delta}")
+        st.latex(r"\Longrightarrow\quad r = \frac{\delta\,(1-\tau^K)\,\theta_K}{I/Y} - \delta"
                  r" = \frac{0.10\times0.330}{0.26} - 0.10 = 2.69\%,")
         st.markdown(T(r"with $(1-\tau^K)\theta_K = \theta_K - f^K\,G/Y = 0.42 - 0.09 = 0.33$. "
                       r"The CES aggregator uses $\rho = (\sigma-1)/\sigma = 0.286$.",
@@ -1147,8 +1149,8 @@ def render(ko=False):
         st.latex(r"w^L\Big(1 + \frac{1}{n\,\varepsilon}\Big) = \frac{\theta_2 Y}{N_2},"
                  r"\qquad \varepsilon = \frac{Z}{w' - Z},\qquad w' = (1 - h^L\tau^N)\,w^L")
         st.latex(r"\pi = \theta_2 Y - w^L N_2,\qquad \tau^K(\theta_K Y + \pi) = f^K G")
-        st.latex(r"w_{\min} > w_c:\quad N_2 = \frac{\theta_2 Y}{w_{\min}},\qquad e = \frac{N_2}{\lambda^L N^L(w_{\min})},"
-                 r"\qquad u^L = e\,u(C^L_e, N^L) + (1-e)\,u(C^L_u, 0)")
+        st.latex(r"w_{\min} > w_c:\quad N_2 = \frac{\theta_2 Y}{w_{\min}},\qquad e = \frac{N_2}{\lambda^L N^L(w_{\min})},")
+        st.latex(r"u^L = e\,u(C^L_e, N^L) + (1-e)\,u(C^L_u, 0)")
 
     st.subheader(T("A.12 Consumption habit (item D7)", "A.12 소비 습관 (항목 D7)"))
     st.markdown(T(
