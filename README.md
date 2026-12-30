@@ -16,10 +16,12 @@ the long run and year by year along the transition.
 | A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2); the share of the cash transfer paid to middle-income households, g (A3) |
 | B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle- and low-income households' labor-tax rates as percentages h (B2) and hᴸ (B3) of the high-income rate |
 | C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3); which taxes finance the change, in percentage points (C4; left at zero, like B1) |
-| D | Exogenous parameters: how much households value in-kind transfer, φ (D1); shares of middle- and low-income households, λᴹ (D2a) and λᴸ (D2b), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; the middle-income share of private capital, k (D3); and public-capital productivity, θ_G (D4) |
+| D | Exogenous parameters: how much households value in-kind transfer, φ (D1); shares of middle- and low-income households, λᴹ (D2a) and λᴸ (D2b), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; the middle-income share of private capital, k (D3); public-capital productivity, θ_G (D4); a minimum wage in the low-income labor market, none or 50–150% of the default benchmark's competitive low-income wage (D5); and the number of employers setting the low-income wage, n (D6, in **⚙ Benchmark** only) |
 
 Items A–C are fiscal policy. Items D1–D4 are exogenous parameters, features of the
-economy rather than policy choices, grouped in their own box in the sidebar.
+economy rather than policy choices, grouped in their own box in the sidebar. The same box
+holds the minimum wage (D5) and shows the number of employers (D6). Both are off by
+default: no minimum wage and a competitive market (n = ∞).
 
 The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion and
 government spending ₩900 trillion (G/Y = 30%), split 20/60/20 across public investment,
@@ -52,7 +54,9 @@ both, and compares the multipliers.
   income, income and consumption ratios, the skill premium wᴴ/wᴹ and the
   primary-secondary wage gap wᴹ/wᴸ) and welfare. Each welfare index (A = 100) has two values: the **new equilibrium**
   and the value **accumulated** over the move from the old to the new
-  equilibrium. A bar chart shows the % changes. If the change in C is
+  equilibrium. When D5 or D6 is in use, four rows on the low-income labor market follow
+  (64–67): the employment rate, the unemployment rate, the wage markdown wᴸ/MPLᴸ and the
+  employers' profit π. A bar chart shows the % changes. If the change in C is
   temporary (C2), (B) is the equilibrium the economy ends at, with G/Y back at
   A1.
 - **S2. Transition from Old to New Equilibrium:** the year-by-year path from
@@ -87,6 +91,7 @@ between English and Korean:
 | A.8 | Every number in the default benchmark, with its panel item and source |
 | A.9 | How the app solves the model: steady state, which economies are compared, the saddle path |
 | A.10 | What the app reports: incomes, ratios, the Gini, welfare and multipliers |
+| A.11 | Minimum wage and employers' wage-setting (items D5, D6) |
 
 ## The model, briefly
 
@@ -101,8 +106,14 @@ between English and Korean:
 - **Production.** `Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂`, with θK + θ₁ + θ₂ = 1.
   High- and middle-income households work in the primary labor market N₁, a CES
   blend of the two skill types (elasticity of substitution σ = 1.4); low-income
-  households work in the separate secondary market N₂. Each type earns its own
+  households work in the separate secondary market N₂. By default each type earns its own
   marginal product. Public capital raises productivity when θ_G > 0.
+- **Low-income labor market (optional, D5 and D6).** With n < ∞ employers (Cournot), the
+  low-income wage is set below the marginal product, and the employers' profit goes to the
+  owners of capital and is taxed at τᵏ. A minimum wage between the employers' wage and the
+  competitive wage raises low-income hours and output. Above the competitive wage,
+  employers hire less and some low-income households are unemployed; they live on the cash
+  transfer, as there is no unemployment benefit.
 - **Government.** The four taxes together raise revenue equal to total spending
   every year, each a fixed share of it, so their rates adjust year by year. The
   capital tax falls on rental income from capital and distorts saving. The labor tax
@@ -123,7 +134,8 @@ between English and Korean:
 - **Incomes, inequality and welfare.** Each year's levels come from solving the
   static equations exactly along the path. Market income is labor plus capital
   income before taxes and transfers; disposable income is the right-hand side of each
-  budget. The Gini is computed over the three groups,
+  budget. The Gini is computed over the three groups (four when a minimum wage causes
+  unemployment, with the unemployed as their own group),
   Σᵢ Σⱼ λⁱλʲ |yⁱ − yʲ| / (2ȳ), so it ignores inequality within each group and runs
   below survey Ginis. Welfare is measured as a consumption-equivalent index
   (benchmark = 100), valued with the current φ: the permanent % change in benchmark

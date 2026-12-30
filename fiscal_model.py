@@ -299,7 +299,7 @@ def _ss_solve(theta_N, theta_N2, delta, r, A, theta_G, s_IG, s_GC, s_GT, tax_mix
                          "cash transfer must each be between 0% and 100%.")
     if theta_G > 0 and s_IG <= 0:
         raise ValueError("With productive public capital (θ_G > 0), firms need public capital "
-                         "to produce: set public investment above 0% (item A2), or set θ_G = 0 (item F).")
+                         "to produce: set public investment above 0% (item A2), or set θ_G = 0 (item D4).")
     f_K, f_N, f_C, f_L = tax_mix
     s_G = s_IG + s_GC + s_GT
     tau_k = f_K * s_G / theta_K  # capital tax raises f_K*G from theta_K*Y
