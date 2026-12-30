@@ -16,11 +16,15 @@ def render(ko=False):
 
     # Any equation still wider than a narrow window scrolls inside its box. The
     # padding absorbs KaTeX's 1-2px overhang, so equations that fit show no scrollbar.
+    # In a high-contrast theme (e.g. Windows contrast themes) the browser paints a strip
+    # behind each text, which would hide the letters under hats and bars.
     st.markdown(
         "<style>"
         '[data-testid="stMarkdownContainer"]:has(> .katex-display)'
         " { min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; }"
         " .katex-display { padding: 0 4px; }"
+        " @media (forced-colors: active)"
+        " { .katex { forced-color-adjust: none; color: CanvasText; } }"
         "</style>",
         unsafe_allow_html=True,
     )
