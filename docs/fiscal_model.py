@@ -19,6 +19,13 @@ The model:
                      (GC = government consumption; phi in [0,1] is how well it substitutes
                       for private consumption: phi=0 is a pure drain; phi=1 is a perfect
                       substitute)
+                     Optional consumption habit of type H (habit = eta, 0 by default): last
+                     year's effective consumption X = C + phi*GC of the type is a habit
+                     level (external: no household thinks it can change it), so
+                       u_t = (1-eta)*log[(X_t - eta*X_{t-1})/(1-eta)] + eta*log X_{t-1}
+                             + theta_L*log(1 - N_t),
+                     with marginal utility (1-eta)/(X_t - eta*X_{t-1}). In a steady state
+                     both equal the values without habit, so only paths change.
   Labor markets:     H and M work in the primary market as two skill types, combined by a
                      CES aggregator with elasticity of substitution sigma:
                        N1 = [a*E_H^rho + (1-a)*E_M^rho]^(1/rho),  rho = (sigma-1)/sigma,
@@ -217,6 +224,8 @@ class SteadyState:
     pi: float = 0.0         # employers' profit theta_2*Y - wL*lam_L*NL, owned with capital
     e_L: float = 1.0        # low-income employment rate (< 1 only in the 'demand' regime)
     NL_emp: float = 0.0     # hours of an employed low-income household (NL = e_L*NL_emp)
+    # eta: consumption habit of high-income households (0 = none). It changes paths only.
+    habit: float = 0.0
 
     @property
     def mix_d(self) -> tuple:
@@ -555,9 +564,18 @@ def calibrate(theta_N: float, delta: float, r: float, A: float, theta_G: float,
 # 2. Log-linear dynamics
 # --------------------------------------------------------------------------
 
-def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
+def _surplus(ss: SteadyState, X: float, xlag: float) -> float:
+    """High-income households' effective consumption X above their habit level, over
+    1-eta: (X - eta*X_{t-1})/(1-eta), with xlag the log-deviation of X_{t-1} from `ss`.
+    It equals X without habit and in a steady state; nan if X is below the habit level."""
+    s = (X - ss.habit * (ss.CH + ss.phi * ss.GC) * np.exp(xlag)) / (1.0 - ss.habit)
+    return s if s > 0 else np.nan
+
+
+def _eval(ss: SteadyState, k: float, c: float, u, kg: float, xlag: float = 0.0) -> dict:
     """Static block plus capital accumulation and the Euler return, at log-deviations
-    (k, c=high-income consumption, kg) from `ss` and spending deviations u = (u_IG,
+    (k, c=high-income consumption, kg, xlag=last year's high-income effective
+    consumption, which matters only with habit) from `ss` and spending deviations u = (u_IG,
     u_GC, u_GT), each a change in that part of G as a fraction of the steady state's G;
     in levels. Newton's method solves (log E_H, log E_M, log N2, tau_n, p, D): each type's
     hours add up, the labor tax raises f_N*G, the consumption tax f_C*G, and D is the
@@ -568,7 +586,7 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     the shares ss.mix_d instead (item C4). With employers setting the low-income wage or
     a minimum wage, see _eval_wage_setting."""
     if _wage_setting(ss):
-        return _eval_wage_setting(ss, k, c, u, kg)
+        return _eval_wage_setting(ss, k, c, u, kg, xlag)
     lam_H, lam_M, lam_L = ss.shares
     theta_L, phi, h = ss.theta_L, ss.phi, ss.htm_share
     K, CH, KG = ss.K * np.exp(k), ss.CH * np.exp(c), ss.KG * np.exp(kg)
@@ -578,6 +596,7 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
     # Revenue each tax must raise: its share of ss.G, plus its share (mix_d) of the
     # spending above ss.G -- the same as f*G when mix_d is tax_mix.
     R_K, R_N, R_C, T = (f * ss.G + d * (G - ss.G) for f, d in zip(ss.tax_mix, ss.mix_d))
+    S_H = _surplus(ss, CH + phi * GC, xlag)
     base_Y = ss.A * K ** ss.theta_K * (KG ** ss.theta_G if (ss.theta_G > 0 and KG > 0) else 1.0)
 
     def block(x):
@@ -591,7 +610,7 @@ def _eval(ss: SteadyState, k: float, c: float, u, kg: float) -> dict:
                              theta_L, phi, p)
         NL, CL = _htm_choice((1.0 - ss.htm_share_L * tau_n) * wL,
                              (1.0 - ss.gt_share_M) * GT / lam_L - T, GC, theta_L, phi, p)
-        NH = 1.0 - theta_L * p * (CH + phi * GC) / ((1.0 - tau_n) * wH)
+        NH = 1.0 - theta_L * p * S_H / ((1.0 - tau_n) * wH)
         C = lam_H * CH + lam_M * CM + lam_L * CL
         base = lam_H * wH * NH + h * lam_M * wM * NM + ss.htm_share_L * lam_L * wL * NL
         resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, lam_L * NL / N2 - 1.0,
@@ -621,7 +640,7 @@ def _wage_setting(ss: SteadyState) -> bool:
 
 
 def _eval_wage_setting(ss: SteadyState, k: float, c: float, u, kg: float,
-                       regime: Optional[str] = None) -> dict:
+                       xlag: float = 0.0, regime: Optional[str] = None) -> dict:
     """_eval for a low-income market with n_emp wage-setting employers and/or a minimum
     wage ss.wbar, in the given regime (default: the steady state's own, ss.regime; see
     _ss_solve_wage_setting). Employers' profit pi = theta_2*Y - wL*N2 is capital income: it
@@ -635,6 +654,7 @@ def _eval_wage_setting(ss: SteadyState, k: float, c: float, u, kg: float,
     IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
     G = IG + GC + GT
     R_K, R_N, R_C, T = (f * ss.G + d * (G - ss.G) for f, d in zip(ss.tax_mix, ss.mix_d))
+    S_H = _surplus(ss, CH + phi * GC, xlag)
     base_Y = ss.A * K ** ss.theta_K * (KG ** ss.theta_G if (ss.theta_G > 0 and KG > 0) else 1.0)
     mL = (1.0 - ss.gt_share_M) * GT / lam_L - T
 
@@ -659,7 +679,7 @@ def _eval_wage_setting(ss: SteadyState, k: float, c: float, u, kg: float,
         NM, CM = _htm_choice((1.0 - h * tau_n) * wM,
                              ss.kshare_M * D / lam_M + ss.gt_share_M * GT / lam_M - T, GC,
                              theta_L, phi, p)
-        NH = 1.0 - theta_L * p * (CH + phi * GC) / ((1.0 - tau_n) * wH)
+        NH = 1.0 - theta_L * p * S_H / ((1.0 - tau_n) * wH)
         C = lam_H * CH + lam_M * CM + lam_L * CL
         base = lam_H * wH * NH + h * lam_M * wM * NM + hL * wL * N2
         resid = [lam_H * NH / E_H - 1.0, lam_M * NM / E_M - 1.0, resid3,
@@ -693,46 +713,44 @@ def _eval_wage_setting(ss: SteadyState, k: float, c: float, u, kg: float,
     return e
 
 
-STATE_ROWS = ("k", "c", "u_IG", "u_GC", "u_GT", "kg")  # rows of TransitionPath.state
+# Rows of TransitionPath.state; xlag is last year's high-income effective consumption.
+STATE_ROWS = ("k", "c", "u_IG", "u_GC", "u_GT", "kg", "xlag")
 _PATH_VARS = ("Y", "N", "C", "I", "Knext", "R", "p", "NH", "NM", "NL", "CM", "CL",
               "wH", "wM", "wL")
 
 
 def _linearization(ss: SteadyState) -> dict:
-    """Numerical first-order coefficients of the model around `ss`, in the form
-    `_solve_saddle_path` uses, plus a gradient row (w.r.t. the STATE_ROWS: k, c, u_IG,
-    u_GC, u_GT, kg) for each reported variable's log-deviation. The three spending
-    coefficients come as arrays, one entry per part of G.
+    """Numerical first-order coefficients of the model around `ss`, as gradient rows
+    w.r.t. the STATE_ROWS (k, c, u_IG, u_GC, u_GT, kg, xlag): `grads` for each reported
+    variable's log-deviation, `x` for high-income effective consumption X, and `m` for
+    the cost of a unit of spending in marginal utility, m = -log(marginal utility) + pi.
 
-    Euler equation in logs: x_t + pi_t = x_{t+1} + pi_{t+1} - rho_{t+1}, with x the
-    high-income households' effective consumption, pi the consumer price 1+tau_c, rho
-    the gross after-tax return; pi and rho are linear in the state through their
-    gradients."""
+    Euler equation in logs: m_t = m_{t+1} - rho_{t+1}, with
+    m_t = (x_t - eta*x_{t-1})/(1-eta) + pi_t, eta the habit (0 = none: m = x + pi), pi the
+    consumer price 1+tau_c, rho the gross after-tax return; pi and rho are linear in the
+    state through their gradients."""
     h = 1e-6
+    n = len(STATE_ROWS)
     grads = {}
     refs = {"Knext": ss.K, "R": 1.0 + ss.r, "p": 1.0 + ss.tau_c}
     for j, name in enumerate(STATE_ROWS):
-        up, dn = np.zeros(6), np.zeros(6)
+        up, dn = np.zeros(n), np.zeros(n)
         up[j], dn[j] = h, -h
-        e_up = _eval(ss, up[0], up[1], up[2:5], up[5])
-        e_dn = _eval(ss, dn[0], dn[1], dn[2:5], dn[5])
+        e_up = _eval(ss, up[0], up[1], up[2:5], up[5], up[6])
+        e_dn = _eval(ss, dn[0], dn[1], dn[2:5], dn[5], dn[6])
         for var in _PATH_VARS:
             ref = refs[var] if var in refs else getattr(ss, var)
             if ref <= 0:
                 continue  # hours at the corner 0 stay at 0 for small deviations
-            grads.setdefault(var, np.zeros(6))[j] = \
+            grads.setdefault(var, np.zeros(n))[j] = \
                 (np.log(e_up[var] / ref) - np.log(e_dn[var] / ref)) / (2 * h)
 
     X_H = ss.CH + ss.phi * ss.GC
-    a = ss.CH / X_H
-    b = np.array([0.0, ss.phi * ss.G / X_H, 0.0])  # effective consumption moves with Gᶜ only
-    F, P, Phi = grads["R"], grads["p"], grads["Knext"]
-    A0 = a + P[1]  # coefficient on c_t
-    return dict(a=a, b=b, grads=grads,
-                coef_c=(a + P[1] - F[1]) / A0, coef_k=(P[0] - F[0]) / A0,
-                coef_u=(b + P[2:5] - F[2:5]) / A0, coef_kg=(P[5] - F[5]) / A0,
-                coef_u0=-(b + P[2:5]) / A0, coef_k0=-P[0] / A0, coef_kg0=-P[5] / A0,
-                Phi_kk=Phi[0], Phi_kc=Phi[1], Phi_ku=Phi[2:5], Phi_k_kg=Phi[5])
+    x = np.zeros(n)
+    x[1], x[3] = ss.CH / X_H, ss.phi * ss.G / X_H  # X moves with consumption and Gᶜ only
+    m = x / (1.0 - ss.habit) + grads["p"]
+    m[6] -= ss.habit / (1.0 - ss.habit)
+    return dict(grads=grads, x=x, m=m)
 
 
 def _kg_hat_path(ss: SteadyState, u_full: np.ndarray, kg0: float) -> np.ndarray:
@@ -751,72 +769,69 @@ def _kg_hat_path(ss: SteadyState, u_full: np.ndarray, kg0: float) -> np.ndarray:
     return kg
 
 
-def _solve_saddle_path(Phi_kk: float, Phi_kc: float, Phi_ku: np.ndarray, Phi_k_kg: float,
-                        coef_c: float, coef_k: float, coef_u: np.ndarray, coef_kg: float,
-                        coef_u0: np.ndarray,
-                        k0: float, u_full: np.ndarray, kg_full: np.ndarray,
-                        coef_k0: float = 0.0, coef_kg0: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
-    """Exact saddle-path solution of the linear perfect-foresight system
+def _solve_saddle_path(coeffs: dict, k0: float, x0: float, u_full: np.ndarray,
+                        kg_full: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Exact saddle-path solution of the linear perfect-foresight system (hats dropped)
 
-        k_hat_{t+1} = Phi_kk*k_hat_t + Phi_kc*c_hat_t + Phi_ku.u_t + Phi_k_kg*kg_hat_t
-        c_hat_t     = coef_c*c_hat_{t+1} + coef_k*k_hat_{t+1} + coef_u.u_{t+1}
-                      + coef_kg*kg_hat_{t+1} + coef_u0.u_t + coef_k0*k_hat_t
-                      + coef_kg0*kg_hat_t
+        k_{t+1}    = Phi . s_t
+        xlag_{t+1} = x . s_t
+        m . s_t    = (m - rho) . s_{t+1}        (Euler equation)
 
-    where u_t = (u_IG, u_GC, u_GT) are the spending deviations (u_full has shape (T, 3)),
-    solved via eigen-decomposition (King-Plosser-Rebelo / Blanchard-Kahn method), for T periods,
-    with kg_hat_t supplied exogenously as a length-(T+1) array (it is solved separately --
-    see `_kg_hat_path` -- since its own law of motion does not depend on k_hat or c_hat;
-    the extra period lets the Euler-equation forcing reference kg_hat_{t+1} at t=T-1).
+    where s_t = (k, c, u_IG, u_GC, u_GT, kg, xlag)_t (see STATE_ROWS) and Phi, x, m, rho are
+    the rows of `_linearization`, solved via eigen-decomposition (King-Plosser-Rebelo /
+    Blanchard-Kahn method), for T periods. u_full has shape (T, 3); kg is supplied
+    exogenously as a length-(T+1) array (it is solved separately -- see `_kg_hat_path` --
+    since its own law of motion does not depend on the other variables; the extra period
+    lets the Euler equation reference kg_{t+1} at t=T-1). k and xlag are predetermined and
+    c jumps, so the system needs two stable roots and one unstable root. Without habit
+    xlag affects nothing: its root is 0 and k and c follow the two-variable system.
+    Returns the paths of k, c and xlag.
 
     A naive forward "shooting" simulation is numerically unstable here because the
     unstable root is iterated hundreds of times, amplifying floating-point noise
     geometrically. Instead we (i) diagonalize the reduced-form transition matrix, (ii)
     pin the forward-looking (unstable) eigen-component at each date to the exact present
     value of *remaining* future forcing terms (so it never explodes), and (iii)
-    propagate the predetermined (stable) eigen-component forward from k_hat_0, which is
+    propagate the predetermined (stable) eigen-components forward from (k0, x0), which is
     numerically safe since |lambda_stable| < 1.
     """
-    M = np.array([[Phi_kk, Phi_kc],
-                  [-(coef_k * Phi_kk + coef_k0) / coef_c, (1.0 - coef_k * Phi_kc) / coef_c]])
+    Phi, x, m = coeffs["grads"]["Knext"], coeffs["x"], coeffs["m"]
+    m1 = m - coeffs["grads"]["R"]  # row on s_{t+1} in the Euler equation
+    endo, exo = [0, 6, 1], [2, 3, 4, 5]  # (k, xlag, c) and (u_IG, u_GC, u_GT, kg)
+
+    def euler(row_now, k_next, x_next):  # c_{t+1} from the Euler equation
+        return (row_now - m1[0] * k_next - m1[6] * x_next) / m1[1]
+
+    M = np.array([Phi[endo], x[endo], euler(m[endo], Phi[endo], x[endo])])
     vals, vecs = np.linalg.eig(M)
     if np.max(np.abs(vals.imag)) > 1e-8:
         raise RuntimeError("Complex eigenvalues encountered; parameters imply oscillatory "
                             "dynamics not supported by this simplified solver.")
-    vals = vals.real
-    vecs = vecs.real
-    stable_idx = int(np.argmin(np.abs(vals)))
-    unstable_idx = 1 - stable_idx
-    lam_s, lam_u = vals[stable_idx], vals[unstable_idx]
-    if not (abs(lam_s) < 1.0 < abs(lam_u)):
+    order = np.argsort(np.abs(vals.real))
+    vals = vals.real[order]
+    V = vecs.real[:, order]
+    if not (abs(vals[1]) < 1.0 < abs(vals[2])):
         raise RuntimeError("Model is not saddle-path stable for these parameters "
-                            "(need exactly one root inside and one outside the unit circle).")
-    V = vecs[:, [stable_idx, unstable_idx]]
-    Vinv = np.linalg.inv(V)
+                            "(need exactly one root outside the unit circle).")
 
     T = len(u_full)
-    u_ext = np.vstack([u_full, np.zeros((1, 3))])
-    kg_now = kg_full[:T]     # kg_hat_t for t=0..T-1
-    kg_next = kg_full[1:T + 1]  # kg_hat_{t+1} for t=0..T-1
-    Nk = u_ext[:T] @ Phi_ku + Phi_k_kg * kg_now
-    Nc = (-coef_k * Nk - u_ext[1:T + 1] @ coef_u
-          - coef_kg * kg_next - u_ext[:T] @ coef_u0 - coef_kg0 * kg_now) / coef_c
-    N = np.stack([Nk, Nc], axis=1)
-    n = N @ Vinv.T  # forcing rotated into the eigen-basis: n[:,0]=stable comp., n[:,1]=unstable
+    f = np.column_stack([np.vstack([u_full, np.zeros((1, 3))]), kg_full])  # (T+1, 4)
+    Nk, Nx = f[:T] @ Phi[exo], f[:T] @ x[exo]
+    Nc = euler(f[:T] @ m[exo] - f[1:] @ m1[exo], Nk, Nx)
+    n = np.stack([Nk, Nx, Nc], axis=1) @ np.linalg.inv(V).T  # forcing in the eigen-basis
 
-    zeta2 = np.zeros(T)
+    zeta = np.zeros((3, T))
     running = 0.0
     for t in range(T - 1, -1, -1):
-        running = (n[t, 1] + running) / lam_u
-        zeta2[t] = -running
+        running = (n[t, 2] + running) / vals[2]
+        zeta[2, t] = -running
 
-    zeta1 = np.zeros(T)
-    zeta1[0] = (k0 - V[0, 1] * zeta2[0]) / V[0, 0]
+    zeta[:2, 0] = np.linalg.solve(V[:2, :2], np.array([k0, x0]) - V[:2, 2] * zeta[2, 0])
     for t in range(T - 1):
-        zeta1[t + 1] = lam_s * zeta1[t] + n[t, 0]
+        zeta[:2, t + 1] = vals[:2] * zeta[:2, t] + n[t, :2]
 
-    z = V @ np.vstack([zeta1, zeta2])
-    return z[0, :], z[1, :]
+    k, xlag, c = V @ zeta
+    return k, c, xlag
 
 
 @dataclass
@@ -842,8 +857,8 @@ class TransitionPath:
     NH: np.ndarray
     NM: np.ndarray
     NL: np.ndarray
-    # Deviations (k, high-income c, u_IG, u_GC, u_GT, kg) -- see STATE_ROWS -- from the
-    # steady state the path is linearized around, shape (6, T): the input to
+    # Deviations (k, high-income c, u_IG, u_GC, u_GT, kg, xlag) -- see STATE_ROWS -- from
+    # the steady state the path is linearized around, shape (7, T): the input to
     # `household_outcomes`.
     state: Optional[np.ndarray] = None
     # Years whose allocation does not fit the regime the path was solved in (only with
@@ -851,12 +866,21 @@ class TransitionPath:
     regime_breaks: tuple = ()
 
 
+def habit_start(ss_from: SteadyState, ss_ref: SteadyState) -> float:
+    """Year 0's xlag for an economy that was in the steady state ss_from: its high-income
+    effective consumption as a log-deviation from ss_ref's (both valued with ss_ref's phi)."""
+    return float(np.log((ss_from.CH + ss_ref.phi * ss_from.GC)
+                        / (ss_ref.CH + ss_ref.phi * ss_ref.GC)))
+
+
 def simulate_transition(ss_ref: SteadyState, u_path: np.ndarray,
-                         k0: float = 0.0, kg0: float = 0.0, T_sim: int = 300) -> TransitionPath:
+                         k0: float = 0.0, kg0: float = 0.0, T_sim: int = 300,
+                         x0: float = 0.0) -> TransitionPath:
     """Simulate the perfect-foresight transition path in deviations from steady state
     `ss_ref`, given an exogenous path of spending deviations `u_path`, shape (n, 3): the
     changes in (IG, GC, GT), each as a fraction of ss_ref's G, padded with zeros
-    afterwards; and initial capital log-deviations k0/kg0."""
+    afterwards; and initial log-deviations of capital, k0/kg0, and of last year's high-income
+    effective consumption, x0 (see habit_start; it matters only with habit)."""
     coeffs = _linearization(ss_ref)
 
     u_path = np.asarray(u_path, dtype=float).reshape(-1, 3)
@@ -865,19 +889,16 @@ def simulate_transition(ss_ref: SteadyState, u_path: np.ndarray,
     u_full[:n_u] = u_path[:n_u]
 
     kg_full_ext = _kg_hat_path(ss_ref, u_full, kg0)  # length T_sim+1
-    k, c = _solve_saddle_path(coeffs["Phi_kk"], coeffs["Phi_kc"], coeffs["Phi_ku"], coeffs["Phi_k_kg"],
-                               coeffs["coef_c"], coeffs["coef_k"], coeffs["coef_u"], coeffs["coef_kg"],
-                               coeffs["coef_u0"], k0, u_full, kg_full_ext,
-                               coef_k0=coeffs["coef_k0"], coef_kg0=coeffs["coef_kg0"])
+    k, c, xlag = _solve_saddle_path(coeffs, k0, x0, u_full, kg_full_ext)
     kg_full = kg_full_ext[:T_sim]
-    state = np.vstack([k, c, u_full.T, kg_full])
+    state = np.vstack([k, c, u_full.T, kg_full, xlag])
     gr = coeffs["grads"]
 
     def dev(var):  # % log-deviation; hours at the corner 0 stay at 0
         return 100.0 * (gr[var] @ state) if var in gr else np.zeros(T_sim)
 
-    # Marginal utility of a unit of spending: (C^H + phi*GC)*p.
-    x = coeffs["a"] * c + u_full @ coeffs["b"] + gr["p"] @ state
+    # Marginal utility of a unit of spending, inverted: (C^H + phi*GC)*p without habit.
+    x = coeffs["m"] @ state
     r_dev_bp = np.zeros_like(c)
     r_dev_bp[:-1] = 10000.0 * (1.0 + ss_ref.r) * (x[1:] - x[:-1])
     r_dev_bp[-1] = r_dev_bp[-2]
@@ -899,8 +920,8 @@ def check_regimes(ss: SteadyState, state: np.ndarray, years: int = 100) -> tuple
     approximate in those years."""
     out = []
     for t in range(min(years, state.shape[1])):
-        k, c, u_IG, u_GC, u_GT, kg = state[:, t]
-        if not _eval_wage_setting(ss, k, c, (u_IG, u_GC, u_GT), kg)["regime_ok"]:
+        k, c, u_IG, u_GC, u_GT, kg, xlag = state[:, t]
+        if not _eval_wage_setting(ss, k, c, (u_IG, u_GC, u_GT), kg, xlag)["regime_ok"]:
             out.append(t)
     return tuple(out)
 
@@ -928,7 +949,8 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
                    htm_share_L: float = HTM_L_TAX_SHARE,
                    gt_share_M: float = GT_SHARE_M,
                    financing_change: Optional[Financing] = None,
-                   n_emp: float = np.inf, wbar: float = 0.0) -> PolicyExperiment:
+                   n_emp: float = np.inf, wbar: float = 0.0,
+                   habit: float = 0.0) -> PolicyExperiment:
     """Full comparative-steady-state + transition-path experiment for a change in total
     government spending from s_G_old, with composition fractions (f_IG, f_GC, f_GT), to
     s_G_new, with composition f_new = (f_IG, f_GC, f_GT) of the new total (by default
@@ -939,7 +961,8 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
     may be negative (a tax cut swapped for another tax), as long as no tax's total revenue
     is. By default the change is financed like the rest. n_emp employers set the
     low-income wage (np.inf = competitive); wbar is a minimum wage (a level; 0 = none),
-    in force in both steady states and along the path."""
+    in force in both steady states and along the path. habit is high-income households'
+    consumption habit eta (0 = none), which changes the path only."""
     mix = _tax_mix(financing)
     mix_new = mix
     if financing_change is not None:
@@ -962,6 +985,7 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
     nf_IG, nf_GC, nf_GT = (f_IG, f_GC, f_GT) if f_new is None else f_new
     ss_new = steady_state_for_policy(theta_N, theta_N2, delta, r, A, theta_G, s_G_new, nf_IG,
                                      nf_GT, theta_L, mix_new, alpha_H, f_GC=nf_GC, **common)
+    ss_old, ss_new = replace(ss_old, habit=habit), replace(ss_new, habit=habit)
     if financing_change is not None and not permanent:
         ss_old = replace(ss_old, tax_mix_d=d)  # the temporary change is financed by C4
 
@@ -982,7 +1006,8 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
                             ss_new.GT - ss_old.GT]) / ss_old.G
         u_path = np.vstack([np.tile(u_level, (duration_years, 1)), np.zeros((1, 3))])
 
-    path = simulate_transition(ss_ref, u_path, k0=k0, kg0=kg0, T_sim=T_sim)
+    path = simulate_transition(ss_ref, u_path, k0=k0, kg0=kg0, T_sim=T_sim,
+                               x0=habit_start(ss_old, ss_ref))
 
     Y_level_0 = ss_ref.Y * float(np.exp(path.Y[0] / 100.0))
     multiplier_impact = (Y_level_0 - ss_old.Y) / dG if abs(dG) > 1e-12 else float("nan")
@@ -1015,7 +1040,7 @@ def run_experiment(theta_N: float, theta_N2: float, delta: float, r: float, A: f
 def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
     """Levels of output, prices, and each household type's incomes, consumption, and
     hours along a path. `state` holds the deviations (k, high-income c, u_IG, u_GC,
-    u_GT, kg) from `ss` (see STATE_ROWS), one column per year (TransitionPath.state);
+    u_GT, kg, xlag) from `ss` (see STATE_ROWS), one column per year (TransitionPath.state);
     each year's static block is solved exactly. Incomes are per person: market labor
     and capital income (before tax), and disposable income = the right-hand side of
     each household's budget constraint, net of the lump-sum tax T (spent on
@@ -1028,8 +1053,8 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
     lam_H, lam_M, lam_L = ss.shares
     h = ss.htm_share
     rows = []
-    for k, c, u_IG, u_GC, u_GT, kg in np.asarray(state).T:
-        e = _eval(ss, k, c, (u_IG, u_GC, u_GT), kg)
+    for k, c, u_IG, u_GC, u_GT, kg, xlag in np.asarray(state).T:
+        e = _eval(ss, k, c, (u_IG, u_GC, u_GT), kg, xlag)
         K = ss.K * np.exp(k)
         IG, GC, GT = ss.IG + ss.G * u_IG, ss.GC + ss.G * u_GC, ss.GT + ss.G * u_GT
         tau_k, tau_n = e["tau_k"], e["tau_n"]
@@ -1063,9 +1088,11 @@ def household_outcomes(ss: SteadyState, state: np.ndarray) -> dict:
             labor_Le=wL * NL_emp,
             income_Le=(1.0 - ss.htm_share_L * tau_n) * wL * NL_emp + transfer_L,
             income_Lu=transfer_L,
+            XH_lag=(ss.CH + ss.phi * ss.GC) * np.exp(xlag),
         ))
     out = {key: np.array([row[key] for row in rows]) for key in rows[0]}
     out["shares"] = ss.shares
+    out["habit"] = ss.habit
     return out
 
 
@@ -1116,7 +1143,12 @@ def period_utility(C, N, GC, theta_L: float, phi: float):
 def type_utility(out: dict, i: str, theta_L: float, phi: float):
     """Average period utility of household type i ("H", "M", "L") along `out` (from
     household_outcomes). Low-income households under a binding minimum wage average
-    over the employed (share e_L) and the unemployed (no work, consumption CL_unemp)."""
+    over the employed (share e_L) and the unemployed (no work, consumption CL_unemp).
+    High-income households' habit enters as in the module's docstring."""
+    if i == "H" and out["habit"] > 0:
+        eta, X, X_lag = out["habit"], out["CH"] + phi * out["GC"], out["XH_lag"]
+        return ((1.0 - eta) * np.log((X - eta * X_lag) / (1.0 - eta)) + eta * np.log(X_lag)
+                + theta_L * np.log(1.0 - out["NH"]))
     if i != "L" or not _has_unemployment(out):
         return period_utility(out["C" + i], out["N" + i], out["GC"], theta_L, phi)
     e = np.asarray(out["e_L"])

@@ -16,12 +16,13 @@ the long run and year by year along the transition.
 | A | Public expenditures: total government spending, G/Y, before any change (A1), and its composition across public investment, in-kind transfer and cash transfer (A2); the share of the cash transfer paid to middle-income households, g (A3) |
 | B | Tax mix: the shares of revenue from the labor, capital and consumption taxes, and the middle- and low-income households' labor-tax rates as percentages h (B2) and hᴸ (B3) of the high-income rate |
 | C | Change in G/Y: by how many percentage points (C1), so the current economy has G/Y = A1 + C1; whether the change is permanent or temporary, and for how many years (C2); how the change splits across public investment, in-kind transfer and cash transfer, in percentage points (C3); which taxes finance the change, in percentage points (C4; left at zero, like B1) |
-| D | Exogenous parameters: how much households value in-kind transfer, φ (D1); shares of middle- and low-income households, λᴹ (D2a) and λᴸ (D2b), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; the middle-income share of private capital, k (D3); public-capital productivity, θ_G (D4); a minimum wage in the low-income labor market, none or 50–150% of the default benchmark's competitive low-income wage (D5); and the number of employers setting the low-income wage, n (D6, in **⚙ Benchmark** only) |
+| D | Exogenous parameters: how much households value in-kind transfer, φ (D1); shares of middle- and low-income households, λᴹ (D2a) and λᴸ (D2b), so the high-income share is λᴴ = 1 − λᴹ − λᴸ; the middle-income share of private capital, k (D3); public-capital productivity, θ_G (D4); a minimum wage in the low-income labor market, none or 50–150% of the default benchmark's competitive low-income wage (D5); the number of employers setting the low-income wage, n (D6, in **⚙ Benchmark** only); and the consumption habit of high-income households, η, 0–0.7 (D7) |
 
 Items A–C are fiscal policy. Items D1–D4 are exogenous parameters, features of the
 economy rather than policy choices, grouped in their own box in the sidebar. The same box
-holds the minimum wage (D5) and shows the number of employers (D6). Both are off by
-default: no minimum wage and a competitive market (n = ∞).
+holds the minimum wage (D5), shows the number of employers (D6) and holds the consumption
+habit (D7). All three are off by default: no minimum wage, a competitive market (n = ∞)
+and no habit (η = 0).
 
 The benchmark economy is calibrated to Korea-like data: GDP ₩3,000 trillion and
 government spending ₩900 trillion (G/Y = 30%), split 20/60/20 across public investment,
@@ -81,7 +82,7 @@ between English and Korean:
 
 | Section | Contents |
 |---|---|
-| A.1 | The cast and the symbols |
+| A.1 | The cast, the symbols, and how to read the Greek letters |
 | A.2 | Firms: production, the CES primary labor market, wages and the rental rate |
 | A.3 | High-income households: utility, budget, first-order conditions, Euler equation |
 | A.4 | Middle- and low-income households: budgets and the hours rule |
@@ -92,6 +93,7 @@ between English and Korean:
 | A.9 | How the app solves the model: steady state, which economies are compared, the saddle path |
 | A.10 | What the app reports: incomes, ratios, the Gini, welfare and multipliers |
 | A.11 | Minimum wage and employers' wage-setting (items D5, D6) |
+| A.12 | Consumption habit (item D7): what it is, its economic implications, the equations |
 
 ## The model, briefly
 
@@ -114,6 +116,10 @@ between English and Korean:
   competitive wage raises low-income hours and output. Above the competitive wage,
   employers hire less and some low-income households are unemployed; they live on the cash
   transfer, as there is no unemployment benefit.
+- **Consumption habit (optional, D7).** With η > 0, high-income households value only the
+  part of X = Cᴴ + φ·Gᶜ above η times last year's X, so they change consumption gradually.
+  In a transition consumption jumps less at year 0 and investment more, while output still
+  jumps. Long-run results do not depend on η.
 - **Government.** The four taxes together raise revenue equal to total spending
   every year, each a fixed share of it, so their rates adjust year by year. The
   capital tax falls on rental income from capital and distorts saving. The labor tax
@@ -127,8 +133,8 @@ between English and Korean:
   would have nothing to consume), the app says so and explains why. Transition paths
   come from log-linearizing around the destination steady state, numerically, and
   solving the saddle path by eigen-decomposition (Blanchard–Kahn): private capital
-  is the state, high-income consumption the forward-looking choice, and the three
-  parts of spending the forcing. A temporary change applies to G/Y only; every other
+  is the state (plus last year's high-income consumption when D7 is used), high-income
+  consumption the forward-looking choice, and the three parts of spending the forcing. A temporary change applies to G/Y only; every other
   setting is permanent. If the path cannot be computed at extreme tax rates, the
   steady-state comparisons and long-run multipliers are still shown.
 - **Incomes, inequality and welfare.** Each year's levels come from solving the

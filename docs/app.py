@@ -23,6 +23,7 @@ from fiscal_model import (
     calibrate,
     consumption_equivalent,
     gini_of,
+    habit_start,
     household_outcomes,
     period_welfare_gains,
     run_experiment,
@@ -148,7 +149,7 @@ def equilibrium_rows(ss, out=None, inequality=True):
     `ss` (or any object with the same fields) and its `household_outcomes` `out`.
     inequality=False leaves out Inequality."""
     if out is None:
-        out = household_outcomes(ss, np.zeros((6, 1)))
+        out = household_outcomes(ss, np.zeros((7, 1)))
     shares = dict(zip(("H", "M", "L"), ss.shares))
     cm, km, lm = (L("Commodity market", "생산물시장"), L("Capital market", "자본시장"),
                   L("Labor market", "노동시장"))
@@ -303,7 +304,8 @@ def regime_transition_path(ss_from, ss_to, ss_reverted=None, permanent=True,
         u_level = np.array([ss_to.IG - ss_ref.IG, ss_to.GC - ss_ref.GC,
                             ss_to.GT - ss_ref.GT]) / ss_ref.G
         u_path = np.vstack([np.tile(u_level, (duration_years, 1)), np.zeros((1, 3))])
-    path = simulate_transition(ss_ref, u_path, k0=k0, kg0=kg0, T_sim=T_sim)
+    path = simulate_transition(ss_ref, u_path, k0=k0, kg0=kg0, T_sim=T_sim,
+                               x0=habit_start(ss_from, ss_ref))
 
     # Re-express every path as a % deviation from ss_from; a level of 0 (hours at the
     # corner) has no % deviation, so such a path is shown as 0.
@@ -393,6 +395,7 @@ BENCH_htmL_pct = bench.get("htmL", DEFAULT_BENCH["htmL"])  # low-income labor-ta
 BENCH_gtM_pct = bench.get("gtM", DEFAULT_BENCH["gtM"])     # % of Gᵀ paid to middle income
 BENCH_mw_pct = bench.get("mw", 0.0)  # minimum wage, % of the default benchmark's wᴸ (0 = none, item D5's switch off)
 BENCH_n = bench.get("n_emp", np.inf)  # employers in the low-income market (inf = competitive)
+BENCH_habit = bench.get("habit", 0.0)  # consumption habit of high-income households, η (0 = none)
 # Item D6's choices: employers setting the low-income wage, np.inf = competitive.
 N_EMP_CHOICES = (np.inf, 10.0, 5.0, 3.0, 2.0, 1.0)
 
@@ -428,6 +431,30 @@ MW_HELP = L("None: no minimum wage, as in the default model. Introduced: a floor
             "최저임금과 같아지는 만큼만 고용하므로, 일하고 싶은 저소득 가계 일부가 일자리를 얻지 "
             "못합니다(실업). 고용주가 임금을 정하면(⚙ 기준 경제의 항목 D6), 고용주의 임금과 경쟁 임금 "
             "사이의 최저임금은 오히려 고용을 늘립니다.")
+
+
+# Item D7: at most 0.7, since at 0.8 many settings have no path without oscillations.
+HABIT_LABEL = L("D7. Consumption habit of high-income households, η", "D7. 고소득 가계의 소비 습관, η")
+HABIT_HELP = L("How strongly high-income households are used to last year's consumption. With "
+               "habit they value only the part of X = Cᴴ + φ·Gᶜ above η times last year's X, "
+               "so a sudden cut hurts more and they spread it over several years. η=0 (the "
+               "default): no habit, as in the default model. η=0.4 a year matches a "
+               "quarterly habit of about 0.8, the upper end of common values.\n\n"
+               "**What it does:** in S2, consumption jumps less at year 0. "
+               "Investment then jumps more, because output still jumps almost as much. "
+               "Year-0 multipliers (S3) and accumulated welfare change too. **What it does not do:** "
+               "long-run results (S1, long-run multipliers) stay the same, since in a steady "
+               "state this year's consumption equals last year's. Middle- and low-income "
+               "households have no habit: they spend all their income each year. See "
+               "Appendix A.12.",
+               "고소득 가계가 작년 소비에 얼마나 익숙해져 있는지를 나타냅니다. 습관이 있으면 "
+               "X = Cᴴ + φ·Gᶜ 중 작년 X의 η배를 넘는 부분만 가치 있게 여기므로, 갑작스러운 소비 감소가 "
+               "더 고통스러워 여러 해에 걸쳐 나누어 줄입니다. η=0(기본값): 기본 모형처럼 습관이 "
+               "없습니다. 연간 η=0.4는 분기 기준 약 0.8로, 흔히 쓰이는 값 중 높은 편입니다.\n\n"
+               "**바뀌는 것:** S2에서 0년 차 소비가 덜 뜁니다. 산출량은 여전히 거의 그대로 뛰므로 "
+               "투자가 대신 더 크게 뜁니다. 0년 차 승수(S3)와 누적 후생도 바뀝니다. **바뀌지 않는 것:** "
+               "정상상태에서는 올해 소비와 작년 소비가 같으므로 장기 결과(S1, 장기 승수)는 그대로입니다. "
+               "중간소득과 저소득 가계는 매년 소득을 모두 쓰므로 습관이 없습니다. 부록 A.12를 보세요.")
 
 
 def reset_to_benchmark():
@@ -517,6 +544,8 @@ def benchmark_dialog():
                    "각 고용주는 더 고용하면 지급할 임금이 오른다는 것을 알기 때문에 임금을 "
                    "한계생산물보다 낮게 정하고(마크다운), 그 차이를 이윤으로 가지며 이 이윤은 자본 "
                    "소유자에게 돌아갑니다. (A)와 (B) 모두에 적용됩니다."))
+        habit_b = st.slider(HABIT_LABEL, 0.0, 0.7, float(bench.get("habit", 0.0)), 0.05,
+                            key=k("habit"), help=HABIT_HELP)
     tax_sum, comp_sum = f_K + f_N + f_C + f_L, f_IG + f_GC + f_GT
     b1, b2 = st.columns(2)
     if b1.button(L("Apply", "적용"), type="primary", use_container_width=True):
@@ -535,7 +564,8 @@ def benchmark_dialog():
             f_L=100 * f_L / tax_sum,
             theta_G=theta_G_b, s_G=s_G_b, f_IG=100 * f_IG / comp_sum,
             f_GC=100 * f_GC / comp_sum, f_GT=100 * f_GT / comp_sum, phi=phi_b, lam_M=lam_M_b,
-            lam_L=lam_L_b, htm=htm_b, kM=kM_b, htmL=htmL_b, gtM=gtM_b, mw=mw_b, n_emp=n_b)
+            lam_L=lam_L_b, htm=htm_b, kM=kM_b, htmL=htmL_b, gtM=gtM_b, mw=mw_b, n_emp=n_b,
+            habit=habit_b)
         reset_to_benchmark()
     if b2.button(L("Restore the default benchmark", "기본 기준 경제로 복원"), use_container_width=True):
         st.session_state.pop("bench", None)
@@ -806,7 +836,7 @@ elif abs(dtax_total) > 1e-12:
     dtax_mix_v = (in_dK / dtax_total, in_dN / dtax_total, in_dC / dtax_total,
                   in_dL / dtax_total)
 
-# Exogenous parameters (items D1-D5): features of the economy rather than policy choices,
+# Exogenous parameters (items D1-D5 and D7): features of the economy rather than policy choices,
 # grouped in their own box. -------------------------------------------------
 st.sidebar.subheader(L("D. Exogenous parameters", "D. 외생 모수"))
 exo_box = st.sidebar.container(border=True)
@@ -905,6 +935,10 @@ if np.isfinite(BENCH_n):
                       "(set in ⚙ Benchmark)",
                       f"D6. 저소득 노동시장의 고용주 수: n = {n_emp_label(BENCH_n)} (⚙ 기준 경제에서 설정)"))
 
+# D7. Consumption habit ---------------------------------------------------------
+habit = exo_box.slider(f"**{HABIT_LABEL}**", 0.0, 0.7, float(dflt("habit", BENCH_habit)), 0.05,
+                       help=HABIT_HELP, key=wkey("habit"))
+
 # The results use the settings last applied with the Run button, not the live
 # widget values, so students can change several controls before re-solving.
 current = dict(tax_mix_v=tax_mix_v, theta_G=theta_G,
@@ -912,7 +946,7 @@ current = dict(tax_mix_v=tax_mix_v, theta_G=theta_G,
                duration_years=duration_years, f_IG_pct=f_IG_pct, f_GC_pct=f_GC_pct,
                f_GT_pct=f_GT_pct, dX_pct=dX_pct, phi=phi, lam_M=lam_M, lam_L=lam_L,
                htm_pct=htm_pct, kM_pct=kM_pct, htmL_pct=htmL_pct, gtM_pct=gtM_pct,
-               dtax_mix_v=dtax_mix_v, mw_pct=mw_pct)
+               dtax_mix_v=dtax_mix_v, mw_pct=mw_pct, habit=habit)
 if run_clicked or "applied" not in st.session_state:
     st.session_state["applied"] = current
 applied = st.session_state["applied"]
@@ -921,8 +955,9 @@ if applied != current:
                        "설정이 바뀌었습니다. 결과를 갱신하려면 **▶ 실행**을 누르세요."))
 (tax_mix_v, theta_G, s_G_new_pct, dG_pct, permanent, duration_years,
  f_IG_pct, f_GC_pct, f_GT_pct, dX_pct, phi, lam_M, lam_L, htm_pct, kM_pct, htmL_pct, gtM_pct,
- dtax_mix_v, mw_pct) = (applied.get(k) for k in current)
+ dtax_mix_v, mw_pct, habit) = (applied.get(k) for k in current)
 mw_pct = mw_pct or 0.0  # settings applied before item D5 existed
+habit = habit or 0.0    # and before item D7
 
 # --------------------------------------------------------------------------
 # Solve the model
@@ -1036,16 +1071,18 @@ A_v = A_bar * KG_ref ** -theta_G_v
 
 
 def ss_policy(A, theta_G, s_G, f, tax_mix, phi, lam_M, lam_L, htm, kM, htmL, gtM, mw=0.0,
-              n_emp=np.inf):
+              n_emp=np.inf, habit=0.0):
     """Steady state at G/Y = s_G with composition f = (f_IG, f_GC, f_GT), using the
     benchmark's calibrated preferences and technology. mw is the minimum wage as a share
-    of WL_REF (item D5; 0 = none), n_emp the employers in the low-income market (item D6)."""
-    return steady_state_for_policy(theta_N_v, theta_N2_bench, delta_v, r_v, A, theta_G, s_G,
-                                   f[0], f[2], theta_L_bench, tax_mix, alpha_H_bench,
-                                   f_GC=f[1], phi=phi, lam_M=lam_M, lam_L=lam_L,
-                                   htm_share=htm, sigma=SIGMA, kshare_M=kM,
-                                   htm_share_L=htmL, gt_share_M=gtM, n_emp=n_emp,
-                                   wbar=mw * WL_REF)
+    of WL_REF (item D5; 0 = none), n_emp the employers in the low-income market (item D6),
+    habit high-income households' η (item D7), which changes only paths from or to it."""
+    ss = steady_state_for_policy(theta_N_v, theta_N2_bench, delta_v, r_v, A, theta_G, s_G,
+                                 f[0], f[2], theta_L_bench, tax_mix, alpha_H_bench,
+                                 f_GC=f[1], phi=phi, lam_M=lam_M, lam_L=lam_L,
+                                 htm_share=htm, sigma=SIGMA, kshare_M=kM,
+                                 htm_share_L=htmL, gt_share_M=gtM, n_emp=n_emp,
+                                 wbar=mw * WL_REF)
+    return replace(ss, habit=habit)
 
 
 # Item D5's reference: the low-income wage in the default benchmark (competitive, no
@@ -1228,10 +1265,11 @@ FAILURE_ECONOMICS = [
        "균형예산 규칙에서 같은 결과를 보였습니다). 소비세는 저축에 과세하지 않으므로 이런 "
        "되먹임을 만들지 않으며, 공공투자는 시간이 지나며 과세 기반을 키워 되먹임을 "
        "약화합니다."),
-     L("Lower G/Y (item A1 + C1), raise the consumption tax's share (item B), or raise the "
-       "public-investment share (item A2).",
+     L("Lower G/Y (item A1 + C1), raise the consumption tax's share (item B), raise the "
+       "public-investment share (item A2), or lower the consumption habit η if you use it "
+       "(item D7).",
        "G/Y(항목 A1 + C1)를 낮추거나, 소비세의 비중(항목 B) 또는 공공투자의 비중(항목 A2)을 "
-       "높이세요.")),
+       "높이세요. 소비 습관을 쓰고 있다면 η(항목 D7)를 낮추어도 됩니다.")),
     ("Complex eigenvalues",
      L("The path from the old to the new steady state would oscillate: capital and "
        "consumption would overshoot and swing back and forth around the new steady "
@@ -1243,8 +1281,10 @@ FAILURE_ECONOMICS = [
        "지나쳤다가 그 주위를 오르내립니다. 이는 안장경로에서 설명한 세율과 과세 기반 사이의 "
        "해마다의 되먹임이 강하지만 안장경로를 완전히 없앨 만큼 강하지는 않을 때 나타납니다. "
        "이 단순화된 풀이 방법은 진동 없이 수렴하는 경로만 다룹니다."),
-     L("Lower G/Y (item A1 + C1) or the capital and labor taxes' shares (item B).",
-       "G/Y(항목 A1 + C1) 또는 자본소득세와 노동소득세의 비중(항목 B)을 낮추세요.")),
+     L("Lower G/Y (item A1 + C1), the capital and labor taxes' shares (item B), or the "
+       "consumption habit η if you use it (item D7).",
+       "G/Y(항목 A1 + C1), 자본소득세와 노동소득세의 비중(항목 B), 또는 소비 습관을 쓰고 있다면 "
+       "η(항목 D7)를 낮추세요.")),
     ("non-wage income must be positive",
      L("When employers set the low-income wage (item D6), how far they push it below "
        "labor's marginal product depends on how strongly low-income hours respond to the "
@@ -1300,12 +1340,12 @@ def section2_experiment(**kw):
         theta_L=theta_L_bench, alpha_H=alpha_H_bench, financing=tax_mix_v, T_sim=200,
         f_GC=f_GC_v, phi=phi_v, lam_M=lam_M_v, lam_L=lam_L_v, f_new=f_up_v,
         htm_share=htm_v, sigma=SIGMA, kshare_M=kM_v, htm_share_L=htmL_v, gt_share_M=gtM_v,
-        financing_change=dtax_mix_v, n_emp=BENCH_n, wbar=mw_v * WL_REF, **kw)
+        financing_change=dtax_mix_v, n_emp=BENCH_n, wbar=mw_v * WL_REF, habit=habit, **kw)
 
 
 CURRENT = dict(A=A_v, theta_G=theta_G_v, tax_mix=tax_mix_v, phi=phi_v, lam_M=lam_M_v,
                lam_L=lam_L_v, htm=htm_v, kM=kM_v, htmL=htmL_v, gtM=gtM_v, mw=mw_v,
-               n_emp=BENCH_n)  # the current settings, for ss_policy
+               n_emp=BENCH_n, habit=habit)  # the current settings, for ss_policy
 try:
     # The current economy's composition after item C's change (A1 + C1, split by C3).
     f_up_v = changed_composition(s_G_new_v, f_IG_v, f_GC_v, f_GT_v)
@@ -1383,7 +1423,8 @@ cumulative_path = None
 try:
     ss_benchmark = ss_policy(A_bench, BENCH_theta_G, BENCH_s_G, (BENCH_f_IG, BENCH_f_GC, BENCH_f_GT),
                              BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L, BENCH_htm,
-                             BENCH_kM, BENCH_htmL, BENCH_gtM, mw=BENCH_mw, n_emp=BENCH_n)
+                             BENCH_kM, BENCH_htmL, BENCH_gtM, mw=BENCH_mw, n_emp=BENCH_n,
+                             habit=BENCH_habit)
     # The same (benchmark) calibration is used for "current settings" -- see theta_L_bench.
     # The current economy: the sidebar's settings with G/Y = A1 + C1.
     ss_current = ss_policy(s_G=s_G_up_v, f=f_up_v,
@@ -1477,6 +1518,8 @@ def settings_comparison():
         rows.append((L("D6. Employers in the low-income labor market, n",
                        "D6. 저소득 노동시장의 고용주 수, n"),
                      n_emp_label(BENCH_n), n_emp_label(BENCH_n), "", ""))
+    if habit > 0 or BENCH_habit > 0:
+        add(HABIT_LABEL, BENCH_habit, habit)
 
     changes = [f"{r[0].split('. ')[0]} {r[4]}" for r in rows if r[3]]
     s3_changes = [x for x in changes if not x.startswith("C ")]
@@ -1609,8 +1652,8 @@ else:
     current_rows = equilibrium_rows(ss_B)
     # Welfare as an index, (A) = 100: (B) is 100 plus the consumption-equivalent gain of
     # living in steady state (B) rather than (A), so the % change column is that gain.
-    out_bench = household_outcomes(ss_benchmark, np.zeros((6, 1)))
-    gains_ss = welfare_gains(out_bench, household_outcomes(ss_B, np.zeros((6, 1))),
+    out_bench = household_outcomes(ss_benchmark, np.zeros((7, 1)))
+    gains_ss = welfare_gains(out_bench, household_outcomes(ss_B, np.zeros((7, 1))),
                              1.0 / (1.0 + r_v), theta_L_bench, phi_v, long_run=True, last_year=0)
     # Accumulated: lifetime welfare along the move from (A) to (B), years of
     # adjustment included, permanent or temporary per item C2 (the same path and
@@ -1756,7 +1799,7 @@ if not benchmark_error and cumulative_path is not None:
     ss_end = ss_current if permanent else ss_reverted  # the equilibrium the path settles at
     # Exact levels along the path (taxes, R, incomes, inequality, welfare).
     perf = cumulative_perf
-    perf_bench = household_outcomes(ss_benchmark, np.zeros((6, 1)))
+    perf_bench = household_outcomes(ss_benchmark, np.zeros((7, 1)))
     perf_bad = ~np.isfinite(perf["Y"]) | ~np.isfinite(perf["income_H"]) | ~np.isfinite(perf["CL"])
     perf_warning = L(
         f"In {int(perf_bad.sum())} year(s) of the transition (from year "
@@ -1797,6 +1840,14 @@ if not benchmark_error and cumulative_path is not None:
     R_bench = b.theta_K * b.Y / b.K
     TN, MN = L("₩ trillion", "조 원"), L("₩ million", "백만 원")
     WY = L("₩ million per full year of work", "백만 원, 1년 전부 일할 때")
+    habit_note = "" if habit == 0 else L(
+        f" **With consumption habit (η = {habit:.2f}, item D7)** high-income households are used "
+        "to last year's consumption, so consumption jumps less at year 0 and then keeps "
+        "adjusting. Output still jumps, because hours respond at once, so investment takes "
+        "the rest of the jump. The dashed lines are the same as without habit.",
+        f" **소비 습관이 있으면(η = {habit:.2f}, 항목 D7)** 고소득 가계는 작년 소비에 익숙해져 있으므로 "
+        "소비가 0년 차에 덜 뛰고 그 뒤 계속 조정됩니다. 노동시간은 즉시 반응하므로 산출량은 여전히 "
+        "뛰고, 나머지 변화는 투자가 떠안습니다. 파선은 습관이 없을 때와 같습니다.")
     s1b_tabs = {
         L("Commodity market", "생산물시장"): (
             [(L(f"Output Y ({TN})", f"산출량 Y ({TN})"), from_bench(cp.Y, b.Y), "#2563eb", b.Y),
@@ -1810,7 +1861,7 @@ if not benchmark_error and cumulative_path is not None:
               "moves with both the spending path and output.",
               "여기서 \"충격\"은 하나의 정책 수단이 아니라 기준 경제와 제어판의 현재 설정 사이의 "
               "*차이 전체*입니다. G/Y는 매년 산출량 대비 정부지출의 비중으로, 지출 경로와 산출량에 "
-              "따라 함께 움직입니다.")),
+              "따라 함께 움직입니다.") + habit_note),
         L("Capital market", "자본시장"): (
             [(L(f"Private capital K ({TN})", f"민간자본 K ({TN})"), from_bench(cp.K, b.K), "#2563eb", b.K),
              (L(f"Public capital Kᴳ ({TN})", f"공공자본 Kᴳ ({TN})"), from_bench(cp.KG, b.KG), "#16a34a", b.KG),
@@ -2059,7 +2110,12 @@ if not benchmark_error and cumulative_path is not None:
         + ", ".join(f"{label} {100 + gains_acc[k]:.2f}" if KO else f"{100 + gains_acc[k]:.2f} {label}"
                     for label, k, _ in WELFARE_TYPES)
         + L(". Both the benchmark and the policy are valued with the current φ (item D1).",
-            ". 기준 경제와 정책 모두 현재의 φ(항목 D1)로 평가합니다."))
+            ". 기준 경제와 정책 모두 현재의 φ(항목 D1)로 평가합니다.")
+        + ("" if habit == 0 else L(
+            " With consumption habit (item D7), high-income households' utility along the path "
+            "also depends on last year's consumption (Appendix A.12).",
+            " 소비 습관이 있으면(항목 D7) 경로에서 고소득 가계의 효용은 작년 소비에도 달려 "
+            "있습니다(부록 A.12).")))
     for tab, (tab_name, spec) in zip(st.tabs(list(s1b_tabs)), s1b_tabs.items()):
         series, caption = spec[0], spec[1]
         cols = spec[2] if len(spec) > 2 else 2
@@ -2115,7 +2171,7 @@ if dG_pct == 0:
 
 
 def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, lam_L, htm, kM,
-                        htmL, gtM, mw=0.0, n_emp=np.inf):
+                        htmL, gtM, mw=0.0, n_emp=np.inf, habit=0.0):
     """S3's ΔG/Y experiment in one economy: G/Y from s_G changed by item C1. Returns
     (ss_old, ss_new, path); path is None when the saddle path cannot be solved."""
     f_new = changed_composition(s_G, f_IG, f_GC, f_GT)
@@ -2128,7 +2184,7 @@ def spending_experiment(A, theta_G, s_G, f_IG, f_GC, f_GT, tax_mix, phi, lam_M, 
                            T_sim=200, f_GC=f_GC, phi=phi, lam_M=lam_M, lam_L=lam_L, f_new=f_new,
                            htm_share=htm, sigma=SIGMA, kshare_M=kM, htm_share_L=htmL,
                            gt_share_M=gtM, financing_change=dtax_mix_v, n_emp=n_emp,
-                           wbar=mw * WL_REF)
+                           wbar=mw * WL_REF, habit=habit)
         return e.ss_old, e.ss_new, e.path
     except RuntimeError:  # the saddle path only: the steady states are still fine
         kw = dict(A=A, theta_G=theta_G, tax_mix=tax_mix, phi=phi, lam_M=lam_M, lam_L=lam_L, htm=htm,
@@ -2178,7 +2234,7 @@ try:
     exp_A = spending_experiment(A_bench, BENCH_theta_G, BENCH_s_G, BENCH_f_IG, BENCH_f_GC,
                                 BENCH_f_GT, BENCH_tax_mix, BENCH_phi, BENCH_lam_M, BENCH_lam_L,
                                 BENCH_htm, BENCH_kM, BENCH_htmL, BENCH_gtM, mw=BENCH_mw,
-                                n_emp=BENCH_n)
+                                n_emp=BENCH_n, habit=BENCH_habit)
 except Exception as exc:  # noqa: BLE001 -- the benchmark's own steady state is infeasible
     exp_A = None
     st.error(L("Could not compute the benchmark's multipliers: ", "기준 경제의 승수를 계산할 수 없습니다: ")
@@ -2294,8 +2350,8 @@ METHOD_KO = """
   닫힌 형태이며, 세 유형의 노동시간과 노동소득세율은 작은 뉴턴 반복으로 구합니다.
 - **이행 동학**은 정상상태 주위의 표준적인 로그 선형화를 축약형 이행행렬의 고유값 분해로 푼
   것입니다(King-Plosser-Rebelo / Blanchard-Kahn 방법). 공공자본의 운동법칙은 민간자본/소비의
-  안장경로와 분리되므로(외생적인 지출 경로를 그대로 따름) 3변수로 일반화한 고유값 분해가 필요하지
-  않습니다.
+  안장경로와 분리되어 외생적인 지출 경로를 그대로 따릅니다. 소비 습관(항목 D7)이 있으면 고소득 가계의
+  작년 소비가 상태변수로 추가됩니다.
 - **기술**: Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂ (θK + θ₁ + θ₂ = 1, 노동소득분배율 θ₁ + θ₂ = 0.58).
   1차 노동시장 N₁은 고소득과 중간소득 가계의 노동을 대체탄력성 σ = 1.4의 CES로 묶은 것이며
   (N₁ = [α(λᴴNᴴ)^ρ + (1−α)(λᴹNᴹ)^ρ]^(1/ρ), ρ = (σ−1)/σ), 2차 노동시장 N₂ = λᴸNᴸ는 저소득 가계의
@@ -2328,6 +2384,10 @@ METHOD_KO = """
   자본 소유자에게 돌아가며 τᵏ로 과세됩니다. 최저임금(항목 D5)이 고용주의 임금과 경쟁 임금 사이이면 저소득
   가계의 노동시간이 늘고, 경쟁 임금보다 높으면 일자리가 무작위로 배분되어 일자리를 얻지 못한 가계는
   현금이전으로 생활합니다. 이때 S1은 후생 뒤에 네 행을 추가합니다. 자세한 내용은 부록 A.11에 있습니다.
+- **고소득 가계의 소비 습관(항목 D7)**: 기본값은 η = 0(습관 없음)입니다. η > 0이면 고소득 가계는 실효 소비
+  X = Cᴴ + φ·Gᶜ 중 작년 X의 η배를 넘는 부분만 가치 있게 여기며, 한계효용은 (1−η)/(Xₜ − η·Xₜ₋₁)입니다.
+  정상상태에서는 1/X와 같으므로 장기 결과는 바뀌지 않고, 이행경로, 0년 차 승수, 누적 후생만 바뀝니다. 0년 차에
+  소비는 덜 뛰고 투자는 더 뜁니다. 경제적 의미는 부록 A.12에 있습니다.
 - **단위**: 수준은 조 원, 1인당 금액과 임금은 인구 5,170만 명 기준 1인당 백만 원입니다.
 - **S1(기존 균형과 새 균형의 비교)**은 기준 시나리오(기본값은 앱의 기준 경제이며 "⚙ 기준 경제"로
   바꿀 수 있음)와 제어판의 *현재* 설정(G/Y = A1 + C1, 항목 C2가 변화를 일시적으로 만들면 장기에는
@@ -2358,9 +2418,9 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
 - **Transition dynamics** are the standard log-linearization around a steady state,
   solved via eigen-decomposition of the reduced-form transition matrix
   (King-Plosser-Rebelo / Blanchard-Kahn method); public capital's own law of motion
-  decouples from the private-capital/consumption saddle path (it follows the exogenous
-  spending path directly) so no 3-variable generalization of the eigen-decomposition is
-  needed.
+  decouples from the private-capital/consumption saddle path and follows the exogenous
+  spending path directly. With consumption habit (item D7), high-income households'
+  consumption of last year is one more state variable.
 - **Technology**: Y = Ā·K^θK·(Kᴳ/K̄ᴳ)^θG·N₁^θ₁·N₂^θ₂ (θK + θ₁ + θ₂ = 1, labor share
   θ₁ + θ₂ = 0.58). The primary labor market N₁ combines high- and middle-income labor
   with a CES aggregator, elasticity of substitution σ = 1.4
@@ -2407,6 +2467,12 @@ with st.expander(L("ℹ️ Methodology notes", "ℹ️ 방법론 노트")):
   employers' wage and the competitive wage raises low-income hours; above the competitive
   wage, jobs go at random to those who want them, and households without one live on the
   cash transfer. S1 then adds four rows after Welfare. Appendix A.11 has the details.
+- **Consumption habit of high-income households (item D7)**: off by default (η = 0). With
+  η > 0 they value only the part of effective consumption X = Cᴴ + φ·Gᶜ above η times last
+  year's X, with marginal utility (1−η)/(Xₜ − η·Xₜ₋₁). In a steady state this equals 1/X,
+  so long-run results do not change; only the transition path, the year-0 multipliers and
+  accumulated welfare do. At year 0 consumption jumps less and investment more. Appendix
+  A.12 explains the economics.
 - **Units**: levels in ₩ trillion; per-person amounts and wages in ₩ million per
   person, for a population of 51.7 million.
 - **S1 (Comparison between Old and New Equilibrium)** compares a benchmark scenario (by

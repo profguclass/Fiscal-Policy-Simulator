@@ -229,6 +229,51 @@ def render(ko=False):
     | $\sigma,\ \alpha$ | 유형 $H$와 $M$ 사이의 대체탄력성, 유형 $H$의 숙련 가중치 |
     | $\theta_L$ | 효용에서 여가의 가중치 |
     """))
+        st.markdown(T("**How to read the Greek letters**", "**그리스 문자 읽는 법**"))
+        st.markdown(T(
+            r"""
+    | Letter | Name | Pronunciation | English letter | In this model |
+    |---|---|---|---|---|
+    | $\alpha$ | alpha | AL-fuh | a | Skill weight of high-income labor |
+    | $\beta$ | beta | BAY-tuh | b | Discount factor |
+    | $\delta$ | delta | DEL-tuh | d | Depreciation rate |
+    | $\varepsilon$ | epsilon | EP-sih-lon | e (short, as in *pet*) | Elasticity of low-income labor supply (A.11) |
+    | $\eta$ | eta | AY-tuh | e (long; it is not an *n*) | Consumption habit (D7, A.12) |
+    | $\theta$ | theta | THAY-tuh, *th* as in *think* | th | Output elasticities; weight on leisure $\theta_L$ |
+    | $\lambda$ | lambda | LAM-duh, the *b* is silent | l | Population shares |
+    | $\mu$ | mu | MYOO | m | Value of one more unit of goods (A.3); welfare gain (A.10) |
+    | $\pi$ | pi | PIE | p | Employers' profit (A.11) |
+    | $\rho$ | rho | ROH | r | Substitution parameter $(\sigma-1)/\sigma$ (A.2); after-tax return (A.12) |
+    | $\sigma$ | sigma | SIG-muh | s | Elasticity of substitution |
+    | $\tau$ | tau | TOW, rhymes with *cow* | t | Tax rates |
+    | $\phi$ | phi | FYE, rhymes with *pie*; also FEE | ph (the sound *f*) | Value of in-kind transfer (D1) |
+    | $\Delta$ | capital delta | DEL-tuh | D | Change in a variable, as in $\Delta X/\Delta G$ |
+    | $\Sigma$ | capital sigma | SIG-muh | S | Sum, written $\sum$ |
+    | $\Phi$ | capital phi | FYE | Ph | Coefficients of the linear path (A.9) |
+    """,
+            r"""
+    | 문자 | 영어 이름 | 읽기 | 영어 발음 | 영어 알파벳 | 이 모형에서의 의미 |
+    |---|---|---|---|---|---|
+    | $\alpha$ | alpha | 알파 | AL-fuh | a | 고소득 노동의 숙련 가중치 |
+    | $\beta$ | beta | 베타 | BAY-tuh | b | 할인인자 |
+    | $\delta$ | delta | 델타 | DEL-tuh | d | 감가상각률 |
+    | $\varepsilon$ | epsilon | 엡실론 | EP-sih-lon | e(짧은 소리) | 저소득 노동공급의 탄력성(A.11) |
+    | $\eta$ | eta | 에타 | AY-tuh | e(긴 소리, *n*이 아님) | 소비 습관(D7, A.12) |
+    | $\theta$ | theta | 세타 | THAY-tuh | th | 산출 탄력성, 여가의 가중치 $\theta_L$ |
+    | $\lambda$ | lambda | 람다 | LAM-duh | l | 인구 비중 |
+    | $\mu$ | mu | 뮤 | MYOO | m | 재화 한 단위의 가치(A.3), 후생 이득(A.10) |
+    | $\pi$ | pi | 파이 | PIE | p | 고용주의 이윤(A.11) |
+    | $\rho$ | rho | 로 | ROH | r | 대체 모수 $(\sigma-1)/\sigma$(A.2), 세후 수익률(A.12) |
+    | $\sigma$ | sigma | 시그마 | SIG-muh | s | 대체탄력성 |
+    | $\tau$ | tau | 타우 | TOW | t | 세율 |
+    | $\phi$ | phi | 파이 또는 피 | FYE | ph(*f* 소리) | 현물이전의 가치(D1) |
+    | $\Delta$ | capital delta | 델타(대문자) | DEL-tuh | D | 변수의 변화, 예: $\Delta X/\Delta G$ |
+    | $\Sigma$ | capital sigma | 시그마(대문자) | SIG-muh | S | 합, $\sum$로 씀 |
+    | $\Phi$ | capital phi | 파이(대문자) | FYE | Ph | 선형화한 경로의 계수(A.9) |
+    """))
+        st.caption(T("The syllable in capitals is stressed. $\\phi$ is the same letter as φ on the "
+                     "Control Panel; only the font differs.",
+                     "대문자로 쓴 음절에 강세가 있습니다. $\\phi$는 제어판의 φ와 같은 문자이며 글꼴만 다릅니다."))
 
     st.subheader(T("A.2 Firms", "A.2 기업"))
     st.markdown(T(
@@ -816,6 +861,7 @@ def render(ko=False):
 | $\theta_G$ | 0.10 | D4 | Set by you | Output elasticity of public capital; estimates are about 0.05–0.15 |
 | $w_{\min}$ | None | D5 | Set by you | Minimum wage: none, or introduced at a % of the default benchmark's competitive low-income wage (A.11) |
 | $n$ | $\infty$ | D6 | Set by you | Employers in the low-income labor market; $\infty$ = competitive (A.11) |
+| $\eta$ | 0 | D7 | Set by you | Consumption habit of high-income households; 0 = none (A.12) |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | Fixed | Labor's share of output (Korea's adjusted labor share) |
 | $\theta_K$ | 0.42 | — | Fixed | Private capital's share of output, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | Fixed | Elasticity of substitution between high- and middle-income labor (Katz–Murphy) |
@@ -842,6 +888,7 @@ def render(ko=False):
 | $\theta_G$ | 0.10 | D4 | 사용자 설정 | 공공자본의 산출 탄력성; 추정치는 약 0.05~0.15 |
 | $w_{\min}$ | 없음 | D5 | 사용자 설정 | 최저임금: 없음, 또는 기본 기준 경제의 경쟁 저소득 가계 임금 대비 %로 도입(A.11) |
 | $n$ | $\infty$ | D6 | 사용자 설정 | 저소득 노동시장의 고용주 수; $\infty$ = 경쟁(A.11) |
+| $\eta$ | 0 | D7 | 사용자 설정 | 고소득 가계의 소비 습관; 0 = 없음(A.12) |
 | $\theta_N = \theta_1+\theta_2$ | 0.58 | — | 고정 | 산출량 중 노동의 몫(한국의 조정 노동소득분배율) |
 | $\theta_K$ | 0.42 | — | 고정 | 산출량 중 민간자본의 몫, $1-\theta_N$ |
 | $\sigma$ | 1.4 | — | 고정 | 고소득과 중간소득 노동 사이의 대체탄력성(Katz–Murphy) |
@@ -1098,3 +1145,137 @@ def render(ko=False):
         st.latex(r"\pi = \theta_2 Y - w^L N_2,\qquad \tau^K(\theta_K Y + \pi) = f^K G")
         st.latex(r"w_{\min} > w_c:\quad N_2 = \frac{\theta_2 Y}{w_{\min}},\qquad e = \frac{N_2}{\lambda^L N^L(w_{\min})},"
                  r"\qquad u^L = e\,u(C^L_e, N^L) + (1-e)\,u(C^L_u, 0)")
+
+    st.subheader(T("A.12 Consumption habit (item D7)", "A.12 소비 습관 (항목 D7)"))
+    st.markdown(T(
+        """
+    **What habit is.** People get used to the way they live. With habit, what makes a
+    household happy is not consumption itself but how far it exceeds what the household is
+    used to. Item D7 sets $\\eta$, the share of last year's effective consumption
+    $X = C^H + \\phi G^C$ that high-income households are used to. Only the part above
+    $\\eta X_{t-1}$, the **surplus**, counts. With $\\eta = 0$, the default, there is no habit
+    and every result in A.1–A.11 is unchanged.
+
+    **Why it changes behavior.** The surplus is smaller than consumption, so the same cut
+    hurts more. Suppose $\\eta = 0.4$ and consumption falls from 100 to 95. The household is
+    used to 40, so its surplus falls from 60 to 55. That is 8.3%, not 5%. High-income
+    households, who look ahead, therefore avoid sudden changes and spread them over years.
+
+    **What it means for the economy.** The table shows a permanent rise in $G/Y$ from 30%
+    to 33% in the default benchmark, in % from the old equilibrium.
+
+    | | $\\eta=0$, year 0 | $\\eta=0.4$, year 0 | $\\eta=0.7$, year 0 | Long run, any $\\eta$ |
+    |---|---|---|---|---|
+    | High-income consumption $C^H$ | −4.93 | −3.41 | −2.27 | −9.56 |
+    | Total consumption $C$ | −3.03 | −2.32 | −1.75 | −6.19 |
+    | Private investment $I$ | −5.56 | −6.87 | −7.39 | −5.55 |
+    | Output $Y$ | −1.34 | −1.34 | −1.21 | −2.90 |
+
+    1. **Consumption moves gradually.** It jumps less at year 0 and does more of its
+       adjusting later. The jump gets smaller but does not disappear.
+    2. **Investment takes the shock instead.** Capital is fixed in year 0, so output depends
+       on hours, which still respond at once. Output therefore jumps almost as much as before.
+       If output falls and consumption falls less, investment must fall more.
+    3. **Capital falls faster.** Lower investment means less capital in the following years,
+       so output is a little lower during the adjustment: −1.71% instead of −1.64% in year 2
+       with $\\eta = 0.4$. Protecting today's consumption costs some of tomorrow's output.
+    4. **The long run does not change.** In a steady state this year's consumption equals last
+       year's, so habit gives no reason to behave differently. S1's new equilibrium and the
+       long-run multipliers are the same for every $\\eta$.
+    5. **Year-0 multipliers change.** In this example the consumption multiplier goes from
+       −0.74 to −0.57 with $\\eta = 0.4$, the investment multiplier from −0.71 to −0.87, and
+       the output multiplier stays at −0.67. A short-run multiplier depends on how
+       quickly households adjust, not only on the size of the policy.
+    6. **Welfare changes little.** Only the years of adjustment are valued differently, so
+       the accumulated index moves slightly and the new-equilibrium index not at all.
+
+    **Who has the habit.** Only high-income households. Middle- and low-income households
+    spend all their income every year, so habit could not make their consumption smoother.
+    Middle-income consumption still changes a little, because lower investment
+    leaves a larger payout from their capital in year 0.
+
+    **Which value to use.** Models of the US economy often use a habit of about 0.7 to 0.8
+    per quarter. Carried over four quarters, $0.7^4 = 0.24$ and $0.8^4 = 0.41$, so about
+    0.25 to 0.4 is comparable in this yearly model. The form follows Leeper, Traum and Walker
+    (2017), where savers are used to past consumption that includes government goods. The
+    slider stops at 0.7, because at higher values many settings give a path that
+    oscillates, which the app does not solve.
+    """,
+        """
+    **습관이란.** 사람은 자신이 살아온 방식에 익숙해집니다. 습관이 있으면 가계를 행복하게 하는 것은 소비
+    자체가 아니라, 소비가 익숙한 수준을 얼마나 넘는가입니다. 항목 D7은 고소득 가계가 작년 실효 소비
+    $X = C^H + \\phi G^C$ 중 얼마만큼에 익숙한지를 비율 $\\eta$로 정합니다. $\\eta X_{t-1}$을 넘는
+    부분, 즉 **잉여분**만 가치가 있습니다. 기본값인 $\\eta = 0$이면 습관이 없으며 A.1~A.11의 모든 결과는
+    그대로입니다.
+
+    **행동이 바뀌는 이유.** 잉여분은 소비보다 작으므로 같은 감소라도 더 고통스럽습니다. $\\eta = 0.4$이고
+    소비가 100에서 95로 줄었다고 합시다. 익숙한 수준이 40이므로 잉여분은 60에서 55로 줄어듭니다. 5%가
+    아니라 8.3% 감소입니다. 그래서 앞을 내다보는 고소득 가계는 갑작스러운 변화를 피하고 여러 해에 걸쳐
+    나누어 조정합니다.
+
+    **경제적 의미.** 표는 기본 기준 경제에서 $G/Y$를 30%에서 33%로 영구적으로 올릴 때, 기존 균형 대비
+    변화율(%)입니다.
+
+    | | $\\eta=0$, 0년 차 | $\\eta=0.4$, 0년 차 | $\\eta=0.7$, 0년 차 | 장기, 모든 $\\eta$ |
+    |---|---|---|---|---|
+    | 고소득 가계의 소비 $C^H$ | −4.93 | −3.41 | −2.27 | −9.56 |
+    | 총소비 $C$ | −3.03 | −2.32 | −1.75 | −6.19 |
+    | 민간투자 $I$ | −5.56 | −6.87 | −7.39 | −5.55 |
+    | 산출량 $Y$ | −1.34 | −1.34 | −1.21 | −2.90 |
+
+    1. **소비가 점진적으로 움직입니다.** 0년 차에 덜 뛰고 나머지는 나중에 조정됩니다. 도약은 작아지지만
+       사라지지는 않습니다.
+    2. **투자가 충격을 대신 떠안습니다.** 0년 차에는 자본이 고정되어 있어 산출량은 노동시간에 달려 있고,
+       노동시간은 여전히 즉시 반응합니다. 그래서 산출량은 이전과 거의 같은 크기로 뜁니다. 산출량이 줄었는데
+       소비가 덜 줄면 투자가 더 많이 줄어야 합니다.
+    3. **자본이 더 빨리 줄어듭니다.** 투자가 줄면 다음 몇 해의 자본이 줄어 조정 기간의 산출량이 조금 더
+       낮아집니다. $\\eta = 0.4$이면 2년 차에 −1.64%가 아니라 −1.71%입니다. 오늘의 소비를 지키는 대가로
+       내일의 산출량 일부를 잃습니다.
+    4. **장기는 바뀌지 않습니다.** 정상상태에서는 올해 소비와 작년 소비가 같으므로 습관이 있어도 다르게
+       행동할 이유가 없습니다. S1의 새 균형과 장기 승수는 모든 $\\eta$에서 같습니다.
+    5. **0년 차 승수가 바뀝니다.** 이 예에서 $\\eta = 0.4$이면 소비 승수는 −0.74에서 −0.57로, 투자 승수는
+       −0.71에서 −0.87로 바뀌고, 산출량 승수는 −0.67 그대로입니다. 단기 승수는 정책의 크기뿐 아니라 가계가
+       얼마나 빨리 조정하는지에도 달려 있습니다.
+    6. **후생은 거의 바뀌지 않습니다.** 조정 기간의 평가만 달라지므로 누적 지수는 조금 움직이고 새 균형
+       지수는 전혀 움직이지 않습니다.
+
+    **누구에게 습관이 있는가.** 고소득 가계에만 있습니다. 중간소득과 저소득 가계는 매년 소득을 모두 쓰므로
+    습관이 있어도 소비를 더 고르게 할 수 없습니다. 다만 0년 차에 투자가 줄면 자본에서 받는 순배당이
+    늘어나므로 중간소득 가계의 소비는 조금 달라집니다.
+
+    **어떤 값을 쓸까.** 미국 경제 모형은 흔히 분기당 0.7~0.8 정도의 습관을 씁니다. 네 분기를 거치면
+    $0.7^4 = 0.24$, $0.8^4 = 0.41$이므로, 연간 모형인 이 앱에서는 약 0.25~0.4가 이에 해당합니다. 형태는
+    Leeper, Traum, Walker(2017)를 따르며, 그 모형에서 저축하는 가계는 정부 재화를 포함한 과거 소비에
+    익숙해집니다. 슬라이더는 0.7까지입니다. 그보다 높으면 많은 설정에서 경로가 진동하는데, 앱은 그런
+    경로를 풀지 않습니다.
+    """))
+    with st.container(border=True):
+        st.markdown(IN_SYMBOLS)
+        st.markdown(T(r"With $X_t = C^H_t+\phi\,G^C_t$, high-income households' happiness in year $t$ is",
+                      r"$X_t = C^H_t+\phi\,G^C_t$일 때 고소득 가계의 $t$년 행복은"))
+        st.latex(r"u^H_t = (1-\eta)\ln\frac{X_t-\eta X_{t-1}}{1-\eta} + \eta\ln X_{t-1} + \theta_L\ln\big(1-N^H_t\big).")
+        st.markdown(T(
+            r"$X_{t-1}$ is the past consumption of high-income households as a group, so no single "
+            r"household counts its own choice as changing it (external habit). The factor $1-\eta$ and "
+            r"the middle term make a steady state, where $X_t = X_{t-1}$, give exactly "
+            r"$\ln X + \theta_L\ln(1-N^H)$, as without habit. The two rules of A.3 become",
+            r"$X_{t-1}$은 고소득 가계 집단의 과거 소비이므로, 어떤 가계도 자신의 선택이 이를 바꾼다고 보지 "
+            r"않습니다(외부 습관). $1-\eta$와 가운데 항은 $X_t = X_{t-1}$인 정상상태에서 습관이 없을 때와 똑같이 "
+            r"$\ln X + \theta_L\ln(1-N^H)$가 되게 합니다. A.3의 두 규칙은 다음과 같이 바뀝니다."))
+        st.latex(r"\mu_t = \frac{1-\eta}{(1+\tau^C_t)(X_t-\eta X_{t-1})}, \qquad "
+                 r"\frac{\theta_L}{1-N^H_t} = \mu_t\,(1-\tau^N_t)\,w^H_t,")
+        st.latex(r"\mu_t = \beta\,\mu_{t+1}\big[1+(1-\tau^K_{t+1})R_{t+1}-\delta\big].")
+        st.markdown(T(
+            r"In log-deviations from the steady state, with $x_t$ for $X_t$, $\rho_{t+1}$ for the after-tax return and $p_t$ for the consumer "
+            r"price $1+\tau^C_t$, the Euler equation is",
+            r"정상상태로부터의 로그편차로 쓰면, $x_t$가 $X_t$, $\rho_{t+1}$이 세후 수익률, $p_t$가 소비자가격 $1+\tau^C_t$일 때 오일러 "
+            r"방정식은"))
+        st.latex(r"x_t = \frac{\eta}{1+\eta}x_{t-1} + \frac{1}{1+\eta}x_{t+1} "
+                 r"- \frac{1-\eta}{1+\eta}\big(\rho_{t+1} - p_{t+1} + p_t\big).")
+        st.markdown(T(
+            r"Consumption now also looks back, and it responds less to the after-tax return: by a factor "
+            r"0.43 at $\eta=0.4$ and 0.18 at $\eta=0.7$. Last year's $X$ is a third variable in the system "
+            r"of A.9, which then has two stable roots and one unstable root.",
+            r"이제 소비는 과거도 돌아보며, 세후 수익률에는 덜 반응합니다. 반응은 $\eta=0.4$이면 0.43배, "
+            r"$\eta=0.7$이면 0.18배입니다. 작년의 $X$는 A.9의 체계에 셋째 변수로 들어가며, 그러면 안정근 "
+            r"두 개와 불안정근 하나가 있습니다."))
